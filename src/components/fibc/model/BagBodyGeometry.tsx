@@ -80,10 +80,11 @@ export default function BagBodyGeometry({
   const renderClosedTop = hasClosedTopDeck || isContainer;
   const renderClosedBottom = hasClosedBottomDeck || isContainer;
 
-  // Baffle corner span: connects inner wall at X=±halfW_in, Z=±(halfD_in*0.42) to X=±(halfW_in*0.42), Z=±halfD_in
+  // Baffle corner span: straddles each corner so both edges embed cleanly into adjacent inner walls
   const innerHalfW = halfW - wallT;
   const innerHalfD = halfD - wallT;
-  const baffleSpan = Math.hypot(innerHalfW * 0.58, innerHalfD * 0.58);
+  const anchorOffset = 0.46;
+  const baffleSpan = Math.hypot(innerHalfW * anchorOffset, innerHalfD * anchorOffset) + 0.03;
 
   return (
     <group>
@@ -108,30 +109,52 @@ export default function BagBodyGeometry({
         /* 4-WALL HOLLOW BODY (Empty Cube, U-Panel, 4-Panel, Baffle, or Container Cuboid) */
         <group>
           {/* Front (+Z) */}
-          <mesh position={[0, 0, halfD - wallT / 2]} castShadow receiveShadow>
+          <mesh position={[0, 0, halfD - wallT / 2]} castShadow>
             <boxGeometry args={[w, h, wallT]} />
-            <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
+            <meshStandardMaterial
+              map={wovenTex}
+              roughness={roughness}
+              metalness={0.03}
+              side={THREE.DoubleSide}
+            />
           </mesh>
           {/* Back (-Z) */}
-          <mesh position={[0, 0, -halfD + wallT / 2]} castShadow receiveShadow>
+          <mesh position={[0, 0, -halfD + wallT / 2]} castShadow>
             <boxGeometry args={[w, h, wallT]} />
-            <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
+            <meshStandardMaterial
+              map={wovenTex}
+              roughness={roughness}
+              metalness={0.03}
+              side={THREE.DoubleSide}
+            />
           </mesh>
           {/* Right (+X) */}
-          <mesh position={[halfW - wallT / 2, 0, 0]} castShadow receiveShadow>
+          <mesh position={[halfW - wallT / 2, 0, 0]} castShadow>
             <boxGeometry args={[wallT, h, d - wallT * 2]} />
-            <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
+            <meshStandardMaterial
+              map={wovenTex}
+              roughness={roughness}
+              metalness={0.03}
+              side={THREE.DoubleSide}
+            />
           </mesh>
           {/* Left (-X) */}
-          <mesh position={[-halfW + wallT / 2, 0, 0]} castShadow receiveShadow>
+          <mesh position={[-halfW + wallT / 2, 0, 0]} castShadow>
             <boxGeometry args={[wallT, h, d - wallT * 2]} />
-            <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
+            <meshStandardMaterial
+              map={wovenTex}
+              roughness={roughness}
+              metalness={0.03}
+              side={THREE.DoubleSide}
+            />
           </mesh>
-          {/* Dark interior cavity indicating open/empty space (safely inset from vertical walls) */}
-          <mesh>
-            <boxGeometry args={[w - wallT * 3, h - 0.006, d - wallT * 3]} />
-            <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.BackSide} />
-          </mesh>
+          {/* Dark interior floor/opening indicator only when bottom is open (never on vertical walls) */}
+          {!renderClosedBottom && (
+            <mesh position={[0, botY + 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[w - wallT * 2.2, d - wallT * 2.2]} />
+              <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.DoubleSide} />
+            </mesh>
+          )}
         </group>
       )}
 
@@ -236,35 +259,35 @@ export default function BagBodyGeometry({
             </mesh>
           ))}
 
-          {/* 4 internal diagonal corner baffles physically attached to adjacent inner walls */}
+          {/* 4 internal diagonal corner baffles rotated 90 degrees around their centers to bridge across all four internal corners */}
           {[
             {
-              cx: innerHalfW * 0.71,
-              cz: innerHalfD * 0.71,
-              rotY: -Math.PI / 4,
-              w1: [innerHalfW - 0.005, innerHalfD * 0.42],
-              w2: [innerHalfW * 0.42, innerHalfD - 0.005],
-            },
-            {
-              cx: -innerHalfW * 0.71,
-              cz: innerHalfD * 0.71,
+              cx: innerHalfW * 0.77,
+              cz: innerHalfD * 0.77,
               rotY: Math.PI / 4,
-              w1: [-innerHalfW + 0.005, innerHalfD * 0.42],
-              w2: [-innerHalfW * 0.42, innerHalfD - 0.005],
+              w1: [innerHalfW - 0.004, innerHalfD * 0.54],
+              w2: [innerHalfW * 0.54, innerHalfD - 0.004],
             },
             {
-              cx: innerHalfW * 0.71,
-              cz: -innerHalfD * 0.71,
-              rotY: Math.PI / 4,
-              w1: [innerHalfW - 0.005, -innerHalfD * 0.42],
-              w2: [innerHalfW * 0.42, -innerHalfD + 0.005],
-            },
-            {
-              cx: -innerHalfW * 0.71,
-              cz: -innerHalfD * 0.71,
+              cx: -innerHalfW * 0.77,
+              cz: innerHalfD * 0.77,
               rotY: -Math.PI / 4,
-              w1: [-innerHalfW + 0.005, -innerHalfD * 0.42],
-              w2: [-innerHalfW * 0.42, -innerHalfD + 0.005],
+              w1: [-innerHalfW + 0.004, innerHalfD * 0.54],
+              w2: [-innerHalfW * 0.54, innerHalfD - 0.004],
+            },
+            {
+              cx: innerHalfW * 0.77,
+              cz: -innerHalfD * 0.77,
+              rotY: -Math.PI / 4,
+              w1: [innerHalfW - 0.004, -innerHalfD * 0.54],
+              w2: [innerHalfW * 0.54, -innerHalfD + 0.004],
+            },
+            {
+              cx: -innerHalfW * 0.77,
+              cz: -innerHalfD * 0.77,
+              rotY: Math.PI / 4,
+              w1: [-innerHalfW + 0.004, -innerHalfD * 0.54],
+              w2: [-innerHalfW * 0.54, -innerHalfD + 0.004],
             },
           ].map((b, idx) => (
             <group key={`int-baffle-${idx}`}>

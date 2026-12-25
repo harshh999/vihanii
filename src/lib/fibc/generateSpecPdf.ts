@@ -36,6 +36,7 @@ export interface FibcPdfPayload {
     };
   };
   previewImageJpg?: string | null;
+  logoBase64?: string | null;
 }
 
 export function generateFibcSpecPdf(payload: FibcPdfPayload): jsPDF {
@@ -48,12 +49,22 @@ export function generateFibcSpecPdf(payload: FibcPdfPayload): jsPDF {
   doc.setFillColor(0, 91, 127); // #005B7F
   doc.rect(0, 0, pageW, 28, "F");
   doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.text("VIHANI TRANSOCEANIC PVT. LTD.", margin, 12);
+  if (payload.logoBase64) {
+    try {
+      doc.addImage(payload.logoBase64, "PNG", margin, 4.5, 36, 12);
+    } catch {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(15);
+      doc.text("VIHANI TRANSOCEANIC PVT. LTD.", margin, 12);
+    }
+  } else {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text("VIHANI TRANSOCEANIC PVT. LTD.", margin, 12);
+  }
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text("FIBC / Jumbo Bag Technical Specification Sheet", margin, 19);
+  doc.text("FIBC / Jumbo Bag Technical Specification Sheet", margin, 21.5);
   doc.text("dhrutika@vihanitransoceanic.com  |  07945958624", pageW - margin, 12, {
     align: "right",
   });
@@ -161,22 +172,42 @@ export function generateFibcSpecPdf(payload: FibcPdfPayload): jsPDF {
   };
 
   const fc = payload.config;
-  const featureLabel =
-    fc.specialFeature === "Container Bag" && fc.containerSpouts
-      ? `Container Bag (${fc.containerSpouts} left-side open spout${fc.containerSpouts > 1 ? "s" : ""})`
-      : fc.specialFeature ?? "Not selected";
+  const isContainer = fc.specialFeature === "Container Bag";
+  const isPlaten = fc.specialFeature === "Platen Bags";
 
-  drawSectionTable("BAG CONFIGURATION (STAGES 1 – 5)", [
-    ["Bag Construction", fc.construction ?? "Not selected"],
-    ["Lifting Configuration", fc.lifting ?? "Not selected"],
+  const constructionRows: [string, string][] = [
     [
-      "Bottom Running Loop",
-      fc.lifting === "Bottom Running Loop" ? "Selected (4 sides)" : "Not selected",
+      "Bag Type / Construction",
+      isContainer
+        ? "Container Bag (Wide Rectangular Cuboid)"
+        : isPlaten
+        ? "Platen Bags (Rectangular Cuboid)"
+        : fc.construction ?? "Standard FIBC",
     ],
-    ["Filling / Top Option", fc.filling ?? "Not selected"],
-    ["Discharge / Bottom Option", fc.discharge ?? "Not selected"],
-    ["Special Features", featureLabel],
-  ]);
+    [
+      "Lifting Configuration",
+      isPlaten
+        ? "Integrated Front & Back Vertical Webbing Loops"
+        : fc.lifting ?? "Not selected",
+    ],
+    [
+      "Top / Filling Option",
+      isContainer
+        ? "Full Right-Side Flap Opening (Closed Top)"
+        : isPlaten
+        ? "Closed Top Panel"
+        : fc.filling ?? "Open Top",
+    ],
+    [
+      "Bottom / Discharge Option",
+      isContainer || isPlaten
+        ? "Closed Base"
+        : fc.discharge ?? "Open Bottom",
+    ],
+    ["Special Features", fc.specialFeature ?? "None"],
+  ];
+
+  drawSectionTable("BAG CONSTRUCTION & CLOSURES", constructionRows);
 
   const sp = fc.specs;
   const colourVal =
@@ -184,22 +215,26 @@ export function generateFibcSpecPdf(payload: FibcPdfPayload): jsPDF {
       ? `Custom (${sp.customColourHex})`
       : sp.fabricColour;
 
-  drawSectionTable("TECHNICAL SPECIFICATIONS (STAGE 6)", [
+  drawSectionTable("TECHNICAL SPECIFICATIONS", [
     ["Safe Working Load (SWL)", sp.safeWorkingLoad],
     ["Safety Factor", sp.safetyFactor],
-    ["Dimensions (L × W × H)", `${sp.lengthCm} × ${sp.widthCm} × ${sp.heightCm} cm`],
+    ["Length", `${sp.lengthCm} cm`],
+    ["Width", `${sp.widthCm} cm`],
+    ["Height", `${sp.heightCm} cm`],
     ["Fabric GSM", `${sp.fabricGsm} GSM`],
     ["Fabric Colour", colourVal],
     ["Lamination", sp.lamination],
     ["Inner Liner", sp.innerLiner],
-    ["Printing / Branding", sp.printing ?? "Not selected"],
+    ["Printing / Branding", sp.printing ?? "Unprinted"],
     ["UV Stabilisation", sp.uvStabilisation],
     ["Order Quantity", `${sp.quantity} bags`],
   ]);
 
-  const notes =
-    payload.customer.additionalRequirements?.trim() ||
-    sp.additionalInstructions?.trim();
+  const notesList = [
+    payload.customer.additionalRequirements?.trim(),
+    sp.additionalInstructions?.trim(),
+  ].filter(Boolean);
+  const notes = notesList.join("\n\n");
   if (notes) {
     if (y > 255) {
       doc.addPage();

@@ -6,6 +6,176 @@ import type { DischargeOption } from "../fibcConfig";
 import type { BagDimensions } from "./textures";
 
 /**
+ * Square open-bottom duffle skirt structure matching Duffle Top construction:
+ * - Starts flush at the bottom edge of the main bag body (botY)
+ * - Four fabric walls taper symmetrically inward to a narrower square opening
+ * - Extends vertically downward with natural folds and a horizontal drawstring tie cord
+ */
+function DuffleSkirtBottom({
+  w,
+  d,
+  halfW,
+  halfD,
+  isCircular,
+  wovenTex,
+  strapColor,
+  roughness,
+}: {
+  w: number;
+  d: number;
+  halfW: number;
+  halfD: number;
+  isCircular: boolean;
+  wovenTex: THREE.CanvasTexture;
+  strapColor: string;
+  roughness: number;
+}) {
+  const skirtH = 0.28;
+  const neckRatio = 0.66;
+
+  const skirtGeo = useMemo(() => {
+    if (isCircular) return null;
+
+    const segsPerSide = 12;
+    const perimSegs = segsPerSide * 4;
+    const hSegs = 10;
+
+    const unitPerim: Array<[number, number]> = [];
+    for (let i = 0; i < segsPerSide; i++) {
+      unitPerim.push([-1 + (2 * i) / segsPerSide, 1]);
+    }
+    for (let i = 0; i < segsPerSide; i++) {
+      unitPerim.push([1, 1 - (2 * i) / segsPerSide]);
+    }
+    for (let i = 0; i < segsPerSide; i++) {
+      unitPerim.push([1 - (2 * i) / segsPerSide, -1]);
+    }
+    for (let i = 0; i < segsPerSide; i++) {
+      unitPerim.push([-1, -1 + (2 * i) / segsPerSide]);
+    }
+
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+
+    for (let iy = 0; iy <= hSegs; iy++) {
+      const ny = iy / hSegs; // 0 at bag bottom rim -> 1 at skirt bottom opening
+      const y = -ny * skirtH;
+
+      let taper: number;
+      if (ny < 0.55) {
+        const k = ny / 0.55;
+        const smooth = k * k * (3 - 2 * k);
+        taper = 0.96 + (neckRatio - 0.96) * smooth;
+      } else {
+        taper = neckRatio;
+      }
+
+      for (let ip = 0; ip <= perimSegs; ip++) {
+        const idx = ip % perimSegs;
+        const [ux, uz] = unitPerim[idx];
+        const u = ip / perimSegs;
+
+        const fold =
+          0.006 * Math.sin(u * Math.PI * 16) * Math.sin(ny * Math.PI);
+        const x = ux * (halfW * taper + fold);
+        const z = uz * (halfD * taper + fold);
+
+        positions.push(x, y, z);
+        uvs.push(u * 4, ny);
+      }
+    }
+
+    const stride = perimSegs + 1;
+    for (let iy = 0; iy < hSegs; iy++) {
+      for (let ip = 0; ip < perimSegs; ip++) {
+        const a = iy * stride + ip;
+        const b = a + 1;
+        const c = a + stride;
+        const dIdx = c + 1;
+        indices.push(a, c, b, b, c, dIdx);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }, [halfW, halfD, isCircular, skirtH, neckRatio]);
+
+  if (isCircular) {
+    return (
+      <group>
+        <mesh position={[0, -skirtH / 2, 0]} castShadow>
+          <cylinderGeometry
+            args={[halfW * 0.95, halfW * 0.66, skirtH, 32, 1, true]}
+          />
+          <meshStandardMaterial
+            map={wovenTex}
+            side={THREE.DoubleSide}
+            roughness={roughness}
+          />
+        </mesh>
+        <mesh position={[0, -skirtH * 0.68, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[halfW * 0.67, 0.008, 8, 32]} />
+          <meshStandardMaterial color={strapColor} roughness={0.65} />
+        </mesh>
+      </group>
+    );
+  }
+
+  const drawY = -skirtH * 0.68;
+  const neckHalfW = halfW * neckRatio;
+  const neckHalfD = halfD * neckRatio;
+  const neckW = w * neckRatio;
+  const neckD = d * neckRatio;
+
+  return (
+    <group>
+      {skirtGeo && (
+        <mesh geometry={skirtGeo} castShadow receiveShadow>
+          <meshStandardMaterial
+            map={wovenTex}
+            side={THREE.DoubleSide}
+            roughness={roughness}
+          />
+        </mesh>
+      )}
+
+      {/* Horizontal drawstring-style tie cord around the narrower square bottom skirt */}
+      <mesh position={[0, drawY, neckHalfD + 0.005]}>
+        <boxGeometry args={[neckW + 0.012, 0.011, 0.01]} />
+        <meshStandardMaterial color={strapColor} roughness={0.7} />
+      </mesh>
+      <mesh position={[0, drawY, -neckHalfD - 0.005]}>
+        <boxGeometry args={[neckW + 0.012, 0.011, 0.01]} />
+        <meshStandardMaterial color={strapColor} roughness={0.7} />
+      </mesh>
+      <mesh position={[neckHalfW + 0.005, drawY, 0]}>
+        <boxGeometry args={[0.01, 0.011, neckD + 0.012]} />
+        <meshStandardMaterial color={strapColor} roughness={0.7} />
+      </mesh>
+      <mesh position={[-neckHalfW - 0.005, drawY, 0]}>
+        <boxGeometry args={[0.01, 0.011, neckD + 0.012]} />
+        <meshStandardMaterial color={strapColor} roughness={0.7} />
+      </mesh>
+
+      {/* Loose front tie-cord ends */}
+      <mesh position={[-0.018, drawY - 0.042, neckHalfD + 0.014]} rotation={[0.14, 0, 0.18]}>
+        <cylinderGeometry args={[0.0045, 0.0035, 0.085, 8]} />
+        <meshStandardMaterial color={strapColor} roughness={0.75} />
+      </mesh>
+      <mesh position={[0.018, drawY - 0.045, neckHalfD + 0.014]} rotation={[0.14, 0, -0.22]}>
+        <cylinderGeometry args={[0.0045, 0.0035, 0.09, 8]} />
+        <meshStandardMaterial color={strapColor} roughness={0.75} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
  * Soft, slightly oval/compressed woven polypropylene discharge spout sleeve
  * with subtle fabric creases and a flared stitched transition at the bag base.
  */
@@ -363,28 +533,22 @@ export default function BottomGeometry({
 }) {
   if (!discharge || discharge === "Flat Bottom") return null;
 
-  const { d, halfW, botY, isCircular, wovenTex, strapColor, seamColor, roughness } =
+  const { w, d, halfW, halfD, botY, isCircular, wovenTex, strapColor, seamColor, roughness } =
     dims;
 
   return (
     <group position={[0, botY, 0]}>
       {discharge === "Duffle Bottom" && (
-        <group>
-          <mesh position={[0, -0.13, 0]} castShadow>
-            <cylinderGeometry
-              args={[isCircular ? halfW * 0.96 : halfW * 0.92, halfW * 0.82, 0.28, 24, 1, true]}
-            />
-            <meshStandardMaterial
-              map={wovenTex}
-              side={THREE.DoubleSide}
-              roughness={roughness}
-            />
-          </mesh>
-          <mesh position={[0, -0.22, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[halfW * 0.84, 0.012, 8, 28]} />
-            <meshStandardMaterial color={strapColor} />
-          </mesh>
-        </group>
+        <DuffleSkirtBottom
+          w={w}
+          d={d}
+          halfW={halfW}
+          halfD={halfD}
+          isCircular={isCircular}
+          wovenTex={wovenTex}
+          strapColor={strapColor}
+          roughness={roughness}
+        />
       )}
 
       {discharge === "Discharge Spout" && (
@@ -402,8 +566,16 @@ export default function BottomGeometry({
             <meshStandardMaterial color="#0D1114" side={THREE.BackSide} roughness={0.95} />
           </mesh>
           <mesh position={[0, -0.18, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.155, 0.01, 8, 24]} />
-            <meshStandardMaterial color={strapColor} />
+            <torusGeometry args={[0.155, 0.008, 8, 24]} />
+            <meshStandardMaterial color={strapColor} roughness={0.75} />
+          </mesh>
+          <mesh position={[-0.012, -0.215, 0.16]} rotation={[0.18, 0, 0.2]}>
+            <cylinderGeometry args={[0.004, 0.003, 0.075, 8]} />
+            <meshStandardMaterial color={strapColor} roughness={0.75} />
+          </mesh>
+          <mesh position={[0.012, -0.218, 0.16]} rotation={[0.18, 0, -0.24]}>
+            <cylinderGeometry args={[0.004, 0.003, 0.08, 8]} />
+            <meshStandardMaterial color={strapColor} roughness={0.75} />
           </mesh>
         </group>
       )}
@@ -455,6 +627,18 @@ export default function BottomGeometry({
           <mesh position={[0, -0.25, 0]}>
             <cylinderGeometry args={[0.15, 0.13, 0.178, 24, 1, true]} />
             <meshStandardMaterial color="#0D1114" side={THREE.BackSide} roughness={0.95} />
+          </mesh>
+          <mesh position={[0, -0.27, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.152, 0.0075, 8, 24]} />
+            <meshStandardMaterial color={strapColor} roughness={0.75} />
+          </mesh>
+          <mesh position={[-0.012, -0.305, 0.156]} rotation={[0.18, 0, 0.2]}>
+            <cylinderGeometry args={[0.004, 0.003, 0.075, 8]} />
+            <meshStandardMaterial color={strapColor} roughness={0.75} />
+          </mesh>
+          <mesh position={[0.012, -0.308, 0.156]} rotation={[0.18, 0, -0.24]}>
+            <cylinderGeometry args={[0.004, 0.003, 0.08, 8]} />
+            <meshStandardMaterial color={strapColor} roughness={0.75} />
           </mesh>
         </group>
       )}

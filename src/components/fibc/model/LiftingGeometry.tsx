@@ -142,32 +142,39 @@ export default function LiftingGeometry({
       {lifting === "Corner Loops" &&
         /* Upper-corner loops with supporting webbing extending down exterior corner seams + stitched patches */
         [
-          { x: cornerX, z: cornerZ, sx: 1, sz: 1 },
-          { x: -cornerX, z: cornerZ, sx: -1, sz: 1 },
-          { x: cornerX, z: -cornerZ, sx: 1, sz: -1 },
-          { x: -cornerX, z: -cornerZ, sx: -1, sz: -1 },
-        ].map(({ x, z, sx, sz }, i) => (
-          <group key={`cl-${i}`}>
-            <LoopArc
-              color={strapColor}
-              points={[
-                [x, topY - h * 0.28, z],
-                [x, topY + 0.22, z],
-                [x * 0.9, topY + 0.32, z * 0.9],
-                [x * 0.82, topY + 0.22, z * 0.82],
-                [x * 0.86, topY - h * 0.28, z * 0.86],
-              ]}
-            />
-            <mesh position={[sx * (halfW - 0.015), topY - h * 0.14, sz * (halfD + 0.004)]}>
-              <boxGeometry args={[0.045, h * 0.28, 0.01]} />
-              <meshStandardMaterial color={strapColor} roughness={0.65} />
-            </mesh>
-            <mesh position={[sx * (halfW - 0.015), topY - h * 0.26, sz * (halfD + 0.008)]}>
-              <boxGeometry args={[0.056, 0.032, 0.008]} />
-              <meshStandardMaterial color="#172B35" roughness={0.7} />
-            </mesh>
-          </group>
-        ))}
+          { sx: 1, sz: 1 },
+          { sx: -1, sz: 1 },
+          { sx: 1, sz: -1 },
+          { sx: -1, sz: -1 },
+        ].map(({ sx, sz }, i) => {
+          const anchorX = sx * (halfW - 0.015);
+          const anchorZ = sz * (halfD + 0.004);
+          const attachY = topY - h * 0.26;
+          return (
+            <group key={`cl-${i}`}>
+              <LoopArc
+                color={strapColor}
+                points={[
+                  [anchorX, attachY, anchorZ],
+                  [anchorX - sx * 0.02, topY + 0.02, anchorZ],
+                  [anchorX - sx * 0.03, topY + 0.24, anchorZ - sz * 0.02],
+                  [anchorX - sx * 0.06, topY + 0.32, anchorZ - sz * 0.06],
+                  [anchorX - sx * 0.09, topY + 0.24, anchorZ - sz * 0.09],
+                  [anchorX - sx * 0.04, topY + 0.02, anchorZ - sz * 0.02],
+                  [anchorX, attachY, anchorZ],
+                ]}
+              />
+              <mesh position={[anchorX, topY - h * 0.13, anchorZ]}>
+                <boxGeometry args={[0.045, h * 0.26, 0.012]} />
+                <meshStandardMaterial color={strapColor} roughness={0.65} />
+              </mesh>
+              <mesh position={[anchorX, attachY, anchorZ + sz * 0.005]}>
+                <boxGeometry args={[0.054, 0.032, 0.008]} />
+                <meshStandardMaterial color="#172B35" roughness={0.7} />
+              </mesh>
+            </group>
+          );
+        })}
 
       {lifting === "Cross Corner Loops" &&
         /* Four tall, continuous, flat navy webbing loops positioned directly at each upper corner,
@@ -232,57 +239,56 @@ export default function LiftingGeometry({
         })}
 
       {lifting === "Bottom Running Loop" && (
-        /* Continuous webbing running underneath the bag and extending up ALL 4 SIDES */
+        /* Four continuous corner-to-base-to-corner lifting handles (1 continuous handle per corner) */
         <group>
-          {[-halfW * 0.46, halfW * 0.46].map((x, i) => (
-            <group key={`brl-fb-${i}`}>
-              <LoopArc
-                color={strapColor}
-                radius={0.024}
-                points={[
-                  [x, topY + 0.25, halfD * 0.78],
-                  [x, topY, halfD + 0.014],
-                  [x, botY - 0.016, halfD + 0.014],
-                  [x, botY - 0.016, -halfD - 0.014],
-                  [x, topY, -halfD - 0.014],
-                  [x, topY + 0.25, -halfD * 0.78],
-                ]}
-              />
-              <mesh position={[x, 0, halfD + 0.005]}>
-                <boxGeometry args={[0.048, h * 0.94, 0.008]} />
-                <meshStandardMaterial color={strapColor} roughness={0.65} />
-              </mesh>
-              <mesh position={[x, 0, -halfD - 0.005]}>
-                <boxGeometry args={[0.048, h * 0.94, 0.008]} />
-                <meshStandardMaterial color={strapColor} roughness={0.65} />
-              </mesh>
-            </group>
-          ))}
+          {[
+            { sx: 1, sz: 1 },
+            { sx: -1, sz: 1 },
+            { sx: 1, sz: -1 },
+            { sx: -1, sz: -1 },
+          ].map(({ sx, sz }, i) => {
+            const xWall = sx * (halfW + wallOffset);
+            const zWall = sz * (halfD + wallOffset);
+            const zLeg = sz * (halfD - cclSpan);
+            const xLeg = sx * (halfW - cclSpan);
 
-          {[-halfD * 0.46, halfD * 0.46].map((z, i) => (
-            <group key={`brl-lr-${i}`}>
-              <LoopArc
-                color={strapColor}
-                radius={0.024}
-                points={[
-                  [halfW * 0.78, topY + 0.25, z],
-                  [halfW + 0.014, topY, z],
-                  [halfW + 0.014, botY - 0.016, z],
-                  [-halfW - 0.014, botY - 0.016, z],
-                  [-halfW - 0.014, topY, z],
-                  [-halfW * 0.78, topY + 0.25, z],
-                ]}
-              />
-              <mesh position={[halfW + 0.005, 0, z]}>
-                <boxGeometry args={[0.008, h * 0.94, 0.048]} />
-                <meshStandardMaterial color={strapColor} roughness={0.65} />
-              </mesh>
-              <mesh position={[-halfW - 0.005, 0, z]}>
-                <boxGeometry args={[0.008, h * 0.94, 0.048]} />
-                <meshStandardMaterial color={strapColor} roughness={0.65} />
-              </mesh>
-            </group>
-          ))}
+            return (
+              <group key={`brl-corner-${i}`}>
+                {/* Continuous corner handle: runs down X-wall, under base, up Z-wall, and arches smoothly over corner */}
+                <FlatCrossCornerStrap
+                  sx={sx}
+                  sz={sz}
+                  strapWidth={0.048}
+                  strapThickness={strapThick}
+                  color={strapColor}
+                  points={[
+                    [xWall, botY + 0.04, zLeg],
+                    [xWall, topY * 0.4, zLeg],
+                    [xWall, topY, sz * (halfD - cclSpan * 0.82)],
+                    [sx * (halfW * 0.94), topY + cclArchH * 0.62, sz * (halfD * 0.82)],
+                    [sx * (halfW * 0.86), topY + cclArchH, sz * (halfD * 0.86)],
+                    [sx * (halfW * 0.82), topY + cclArchH * 0.62, sz * (halfD * 0.94)],
+                    [sx * (halfW - cclSpan * 0.82), topY, zWall],
+                    [xLeg, topY * 0.4, zWall],
+                    [xLeg, botY + 0.04, zWall],
+                  ]}
+                />
+
+                {/* Continuous bottom-running webbing connecting both vertical legs underneath the bag base */}
+                <LoopArc
+                  color={strapColor}
+                  radius={0.02}
+                  points={[
+                    [xWall, botY + 0.05, zLeg],
+                    [xWall, botY - 0.015, zLeg],
+                    [sx * (halfW * 0.55), botY - 0.018, sz * (halfD * 0.55)],
+                    [xLeg, botY - 0.015, zWall],
+                    [xLeg, botY + 0.05, zWall],
+                  ]}
+                />
+              </group>
+            );
+          })}
         </group>
       )}
 

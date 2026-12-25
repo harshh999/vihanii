@@ -34,43 +34,118 @@ export interface SendWebsiteEmailParams {
 }
 
 export function getQuoteRecipient(): string {
-  return process.env.QUOTE_RECIPIENT?.trim() || ENQUIRY_RECIPIENT_EMAIL;
+  return (
+    process.env.QUOTE_EMAIL_TO?.trim() ||
+    process.env.QUOTE_RECIPIENT?.trim() ||
+    ENQUIRY_RECIPIENT_EMAIL
+  );
 }
 
 export function getContactRecipient(): string {
-  return process.env.CONTACT_RECIPIENT?.trim() || ENQUIRY_RECIPIENT_EMAIL;
+  return (
+    process.env.CONTACT_RECIPIENT?.trim() ||
+    process.env.QUOTE_EMAIL_TO?.trim() ||
+    ENQUIRY_RECIPIENT_EMAIL
+  );
+}
+
+async function sendViaResend(
+  params: SendWebsiteEmailParams,
+  recipient: string,
+  apiKey: string
+) {
+  const fromAddress =
+    process.env.EMAIL_FROM?.trim() ||
+    "Vihani Transoceanic <quotes@vihanitransoceanic.com>";
+
+  const resendAttachments = (params.attachments ?? [])
+    .filter((att) => !att.cid) // Attach actual files (PDF / JPG)
+    .map((att) => ({
+      filename: att.filename,
+      content: Buffer.isBuffer(att.content)
+        ? att.content.toString("base64")
+        : att.content,
+    }));
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromAddress,
+      to: [recipient],
+      reply_to: params.replyTo,
+      subject: params.subject,
+      html: params.html,
+      text: params.text,
+      attachments: resendAttachments.length > 0 ? resendAttachments : undefined,
+    }),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    id?: string;
+    message?: string;
+    name?: string;
+  };
+
+  console.info("[mailer] Resend response", {
+    inquiryRef: params.inquiryRef,
+    kind: params.kind,
+    recipient,
+    status: response.status,
+    id: payload.id,
+  });
+
+  if (!response.ok || !payload.id) {
+    throw new EmailDeliveryError(
+      payload.message || "Resend could not deliver the email."
+    );
+  }
+
+  return {
+    recipient,
+    messageId: payload.id,
+    accepted: [recipient],
+  };
 }
 
 /**
- * Centralized server-side SMTP email delivery using Nodemailer.
- * Reads credentials exclusively from environment variables and verifies
- * provider acceptance before returning.
+ * Centralized server-side email delivery.
+ * Supports Resend (RESEND_API_KEY) or Nodemailer SMTP (SMTP_HOST/USER/PASS).
  */
 export async function sendWebsiteEmail(params: SendWebsiteEmailParams) {
+  const recipient =
+    params.kind === "quote" ? getQuoteRecipient() : getContactRecipient();
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  if (resendApiKey) {
+    return sendViaResend(params, recipient, resendApiKey);
+  }
+
   const smtpHost = process.env.SMTP_HOST?.trim();
   const smtpPort = Number(process.env.SMTP_PORT) || 587;
   const smtpUser = process.env.SMTP_USER?.trim();
   const smtpPass =
     process.env.SMTP_PASS?.trim() || process.env.SMTP_PASSWORD?.trim();
   const smtpFrom =
+    process.env.EMAIL_FROM?.trim() ||
     process.env.SMTP_FROM?.trim() ||
     (smtpUser ? `"Vihani Transoceanic Website" <${smtpUser}>` : "");
 
-  const recipient =
-    params.kind === "quote" ? getQuoteRecipient() : getContactRecipient();
-
   if (!smtpHost || !smtpUser || !smtpPass || !smtpFrom) {
-    console.error("[mailer] Missing SMTP server configuration", {
+    console.error("[mailer] Missing email provider configuration", {
       inquiryRef: params.inquiryRef,
       kind: params.kind,
       recipient,
-      hasHost: Boolean(smtpHost),
-      hasUser: Boolean(smtpUser),
-      hasPass: Boolean(smtpPass),
-      hasFrom: Boolean(smtpFrom),
+      hasResendKey: false,
+      hasSmtpHost: Boolean(smtpHost),
+      hasSmtpUser: Boolean(smtpUser),
+      hasSmtpPass: Boolean(smtpPass),
     });
     throw new EmailConfigError(
-      "Email delivery service is not configured on the server. Please configure SMTP credentials or email us directly."
+      "Email delivery service is not configured on the server. Please configure RESEND_API_KEY or SMTP credentials."
     );
   }
 
@@ -94,7 +169,7 @@ export async function sendWebsiteEmail(params: SendWebsiteEmailParams) {
     attachments: params.attachments,
   });
 
-  console.info("[mailer] Provider response", {
+  console.info("[mailer] SMTP response", {
     inquiryRef: params.inquiryRef,
     kind: params.kind,
     recipient,

@@ -44,7 +44,7 @@ export interface FibcSpecs {
   widthCm: string;
   heightCm: string;
   fabricGsm: string;
-  fabricColour: "White" | "Blue" | "Custom";
+  fabricColour: "White" | "Blue" | "Black" | "Custom";
   customColourHex: string;
   lamination: "Laminated" | "Unlaminated";
   innerLiner: "Required" | "Not Required";
@@ -238,7 +238,7 @@ export const SPECIAL_FEATURE_OPTIONS: { value: SpecialFeature; desc: string }[] 
   },
   {
     value: "Container Bag",
-    desc: "Rectangular cuboid bulk container with 1 or 2 integrated open filling spouts on the left side of the top panel.",
+    desc: "Wide rectangular cuboid container with a full right-side opening covered by a large sideways-opening fabric flap.",
   },
   {
     value: "Platen Bags",
@@ -270,10 +270,49 @@ export const PRINTING_OPTIONS: {
 
 export const SWL_OPTIONS = ["500 kg", "1000 kg", "1250 kg", "1500 kg", "2000 kg", "Custom"] as const;
 export const SF_OPTIONS = ["5:1", "6:1", "Custom"] as const;
-export const COLOUR_OPTIONS = ["White", "Blue", "Custom"] as const;
+export const COLOUR_OPTIONS = ["White", "Blue", "Black", "Custom"] as const;
 export const LAMINATION_OPTIONS = ["Laminated", "Unlaminated"] as const;
 export const LINER_OPTIONS = ["Required", "Not Required"] as const;
 export const UV_OPTIONS = ["Required", "Not Required"] as const;
+
+export function isLiftingAllowedForFeature(
+  specialFeature: SpecialFeature | null
+): boolean {
+  return specialFeature !== "Platen Bags";
+}
+
+export function isFillingAllowedForFeature(
+  specialFeature: SpecialFeature | null
+): boolean {
+  return specialFeature !== "Container Bag" && specialFeature !== "Platen Bags";
+}
+
+export function isDischargeAllowedForFeature(
+  specialFeature: SpecialFeature | null
+): boolean {
+  return specialFeature !== "Container Bag" && specialFeature !== "Platen Bags";
+}
+
+export function sanitizeConfigForSpecialFeature(
+  config: FibcConfiguration
+): FibcConfiguration {
+  if (config.specialFeature === "Container Bag") {
+    return {
+      ...config,
+      filling: null,
+      discharge: null,
+    };
+  }
+  if (config.specialFeature === "Platen Bags") {
+    return {
+      ...config,
+      lifting: null,
+      filling: null,
+      discharge: null,
+    };
+  }
+  return config;
+}
 
 export const CONFIGURATOR_CONTACT = {
   phone: "07945958624",

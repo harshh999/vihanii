@@ -10,9 +10,13 @@ import {
   DISCHARGE_OPTIONS,
   FILLING_OPTIONS,
   getAllowedLiftingOptions,
+  isDischargeAllowedForFeature,
+  isFillingAllowedForFeature,
+  isLiftingAllowedForFeature,
   LAMINATION_OPTIONS,
   LINER_OPTIONS,
   PRINTING_OPTIONS,
+  sanitizeConfigForSpecialFeature,
   SF_OPTIONS,
   SPECIAL_FEATURE_OPTIONS,
   STAGE_METADATA,
@@ -38,35 +42,40 @@ function OptionCard({
   title,
   desc,
   selected,
+  disabled = false,
   onClick,
 }: {
   title: string;
   desc: string;
   selected: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       className={`w-full text-left p-3.5 rounded-xl border transition-all duration-150 flex items-start justify-between gap-3 ${
-        selected
+        disabled
+          ? "border-border/60 bg-slate-50/70 opacity-50 cursor-not-allowed"
+          : selected
           ? "border-[#005B7F] bg-[#F1F6F8] shadow-sm"
           : "border-border bg-white hover:border-[#005B7F]/45"
       }`}
     >
       <div>
-        <p className={`text-sm font-semibold ${selected ? "text-[#005B7F]" : "text-primary-text"}`}>
+        <p className={`text-sm font-semibold ${selected && !disabled ? "text-[#005B7F]" : "text-primary-text"}`}>
           {title}
         </p>
         <p className="text-xs text-secondary-text mt-0.5 leading-relaxed">{desc}</p>
       </div>
       <span
         className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-          selected ? "border-[#005B7F] bg-[#005B7F] text-white" : "border-border bg-white"
+          selected && !disabled ? "border-[#005B7F] bg-[#005B7F] text-white" : "border-border bg-white"
         }`}
       >
-        {selected && <Check size={12} strokeWidth={2.5} />}
+        {selected && !disabled && <Check size={12} strokeWidth={2.5} />}
       </span>
     </button>
   );
@@ -85,6 +94,9 @@ export default function FibcConfigurator() {
   const viewportRef = useRef<FibcViewportHandle>(null);
 
   const allowedLiftingOptions = getAllowedLiftingOptions(config.construction);
+  const liftingAllowed = isLiftingAllowedForFeature(config.specialFeature);
+  const fillingAllowed = isFillingAllowedForFeature(config.specialFeature);
+  const dischargeAllowed = isDischargeAllowedForFeature(config.specialFeature);
 
   const handleSelectConstruction = (value: BagConstruction) => {
     setConfig((prev) => {
@@ -231,98 +243,106 @@ export default function FibcConfigurator() {
                   />
                 ))}
 
-              {stage === 2 &&
-                allowedLiftingOptions.map((opt) => (
-                  <OptionCard
-                    key={opt.value}
-                    title={opt.value}
-                    desc={opt.desc}
-                    selected={config.lifting === opt.value}
-                    onClick={() =>
-                      setConfig((p) => ({
-                        ...p,
-                        lifting: p.lifting === opt.value ? null : opt.value,
-                      }))
-                    }
-                  />
-                ))}
-
-              {stage === 3 &&
-                FILLING_OPTIONS.map((opt) => (
-                  <OptionCard
-                    key={opt.value}
-                    title={opt.value}
-                    desc={opt.desc}
-                    selected={config.filling === opt.value}
-                    onClick={() =>
-                      setConfig((p) => ({
-                        ...p,
-                        filling: p.filling === opt.value ? null : opt.value,
-                      }))
-                    }
-                  />
-                ))}
-
-              {stage === 4 &&
-                DISCHARGE_OPTIONS.map((opt) => (
-                  <OptionCard
-                    key={opt.value}
-                    title={opt.value}
-                    desc={opt.desc}
-                    selected={config.discharge === opt.value}
-                    onClick={() =>
-                      setConfig((p) => ({
-                        ...p,
-                        discharge: p.discharge === opt.value ? null : opt.value,
-                      }))
-                    }
-                  />
-                ))}
-
-              {stage === 5 && (
+              {stage === 2 && (
                 <>
-                  {SPECIAL_FEATURE_OPTIONS.map((opt) => (
+                  {!liftingAllowed && (
+                    <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
+                      Platen Bags use integrated vertical front/back webbing loops. Separate lifting options are disabled.
+                    </p>
+                  )}
+                  {allowedLiftingOptions.map((opt) => (
                     <OptionCard
                       key={opt.value}
                       title={opt.value}
                       desc={opt.desc}
-                      selected={config.specialFeature === opt.value}
-                      onClick={() =>
+                      selected={config.lifting === opt.value}
+                      disabled={!liftingAllowed}
+                      onClick={() => {
+                        if (!liftingAllowed) return;
                         setConfig((p) => ({
+                          ...p,
+                          lifting: p.lifting === opt.value ? null : opt.value,
+                        }));
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+
+              {stage === 3 && (
+                <>
+                  {!fillingAllowed && (
+                    <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
+                      {config.specialFeature === "Container Bag"
+                        ? "Container Bags use a full right-side flap opening instead of top filling options."
+                        : "Platen Bags do not support separate top filling options."}
+                    </p>
+                  )}
+                  {FILLING_OPTIONS.map((opt) => (
+                    <OptionCard
+                      key={opt.value}
+                      title={opt.value}
+                      desc={opt.desc}
+                      selected={config.filling === opt.value}
+                      disabled={!fillingAllowed}
+                      onClick={() => {
+                        if (!fillingAllowed) return;
+                        setConfig((p) => ({
+                          ...p,
+                          filling: p.filling === opt.value ? null : opt.value,
+                        }));
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+
+              {stage === 4 && (
+                <>
+                  {!dischargeAllowed && (
+                    <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
+                      {config.specialFeature === "Container Bag"
+                        ? "Container Bags use a full right-side flap opening and closed base; discharge spouts are disabled."
+                        : "Platen Bags do not support separate bottom discharge options."}
+                    </p>
+                  )}
+                  {DISCHARGE_OPTIONS.map((opt) => (
+                    <OptionCard
+                      key={opt.value}
+                      title={opt.value}
+                      desc={opt.desc}
+                      selected={config.discharge === opt.value}
+                      disabled={!dischargeAllowed}
+                      onClick={() => {
+                        if (!dischargeAllowed) return;
+                        setConfig((p) => ({
+                          ...p,
+                          discharge: p.discharge === opt.value ? null : opt.value,
+                        }));
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+
+              {stage === 5 &&
+                SPECIAL_FEATURE_OPTIONS.map((opt) => (
+                  <OptionCard
+                    key={opt.value}
+                    title={opt.value}
+                    desc={opt.desc}
+                    selected={config.specialFeature === opt.value}
+                    onClick={() =>
+                      setConfig((p) =>
+                        sanitizeConfigForSpecialFeature({
                           ...p,
                           specialFeature:
                             p.specialFeature === opt.value ? null : opt.value,
-                        }))
-                      }
-                    />
-                  ))}
-                  {config.specialFeature === "Container Bag" && (
-                    <div className="mt-3 p-3.5 rounded-xl border border-[#005B7F]/30 bg-white">
-                      <p className="text-xs font-semibold text-[#005B7F] mb-2">
-                        Container Bag Left-Side Top Spouts
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {([1, 2] as const).map((count) => (
-                          <button
-                            key={count}
-                            type="button"
-                            onClick={() =>
-                              setConfig((p) => ({ ...p, containerSpouts: count }))
-                            }
-                            className={`py-2 px-3 rounded-lg border text-xs font-medium transition-colors ${
-                              config.containerSpouts === count
-                                ? "border-[#005B7F] bg-[#005B7F] text-white"
-                                : "border-border bg-[#FAFBFC] text-primary-text hover:border-[#005B7F]/45"
-                            }`}
-                          >
-                            {count === 1 ? "1 Open Spout" : "2 Open Spouts"}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
+                        })
+                      )
+                    }
+                  />
+                ))}
 
               {stage === 6 && (
                 <div className="space-y-3.5">

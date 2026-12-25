@@ -1,7 +1,6 @@
 export const CONTACT_EMAIL = "dhrutika@vihanitransoceanic.com";
 export const SALES_EMAIL = "sales@vihanitransoceanic.com";
-// Temporary enquiry recipient override — restore to CONTACT_EMAIL when ready.
-export const ENQUIRY_RECIPIENT_EMAIL = "harshgohil109@gmail.com";
+export const ENQUIRY_RECIPIENT_EMAIL = "dhrutika@vihanitransoceanic.com";
 export const CONTACT_NAME = "Dhrutika";
 export const CONTACT_PHONE = "07945958624";
 export const CONTACT_PHONE_HREF = "tel:07945958624";

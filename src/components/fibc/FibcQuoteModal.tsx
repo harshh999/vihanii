@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,6 +13,9 @@ import {
   Mail,
   Download,
   FileText,
+  Eye,
+  Image as ImageIcon,
+  Info,
 } from "lucide-react";
 import { CONFIGURATOR_CONTACT, type FibcConfiguration } from "./fibcConfig";
 import { generateFibcSpecPdf } from "@/lib/fibc/generateSpecPdf";
@@ -32,6 +35,12 @@ type QuoteFormData = z.infer<typeof quoteSchema>;
 const inputClass =
   "w-full px-3.5 py-2.5 text-sm bg-white border border-border rounded-xl text-primary-text placeholder:text-secondary-text/50 focus:outline-none focus:ring-2 focus:ring-[#005B7F]/20 focus:border-[#005B7F] transition-all";
 
+function createDraftRef() {
+  const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `VT-FIBC-${dateStamp}-${rand}`;
+}
+
 export default function FibcQuoteModal({
   open,
   onClose,
@@ -43,8 +52,17 @@ export default function FibcQuoteModal({
   config: FibcConfiguration;
   previewImage: string | null;
 }) {
-  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [status, setStatus] = useState<
+    "idle" | "submitting" | "success" | "preview_mode" | "error"
+  >("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [draftRef, setDraftRef] = useState<string>(() => createDraftRef());
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+  const [activePreview, setActivePreview] = useState<
+    "none" | "email" | "pdf" | "jpg"
+  >("none");
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [submissionMeta, setSubmissionMeta] = useState<{
     inquiryRef: string;
     submittedAt: string;
@@ -57,6 +75,7 @@ export default function FibcQuoteModal({
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<QuoteFormData>({
     resolver: zodResolver(quoteSchema),
@@ -65,42 +84,150 @@ export default function FibcQuoteModal({
     },
   });
 
+  const watchedCustomer = watch();
+
+  // Preload official white Vihani logo for client-side PDF generation
+  useEffect(() => {
+    let active = true;
+    fetch("/vihani-logo-white.png")
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((blob) => {
+        if (!blob || !active) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (active && typeof reader.result === "string") {
+            setLogoDataUrl(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (open) {
       submittedRef.current = false;
+      setDraftRef(createDraftRef());
       setValue("additionalRequirements", config.specs.additionalInstructions || "");
     }
   }, [open, config.specs.additionalInstructions, setValue]);
 
+  useEffect(() => {
+    return () => {
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+    };
+  }, [pdfPreviewUrl]);
+
+  const activeRequestId = submissionMeta?.inquiryRef ?? draftRef;
+  const activeDate =
+    submissionMeta?.submittedAt ?? new Date().toISOString().slice(0, 10);
+
+  const isContainer = config.specialFeature === "Container Bag";
+  const isPlaten = config.specialFeature === "Platen Bags";
+
+  const constructionLabel = isContainer
+    ? "Container Bag (Wide Rectangular Cuboid)"
+    : isPlaten
+    ? "Platen Bags (Rectangular Cuboid)"
+    : config.construction ?? "Standard FIBC";
+  const liftingLabel = isPlaten
+    ? "Integrated Front & Back Vertical Webbing Loops"
+    : config.lifting ?? "Not selected";
+  const fillingLabel = isContainer
+    ? "Full Right-Side Flap Opening (Closed Top)"
+    : isPlaten
+    ? "Closed Top Panel"
+    : config.filling ?? "Open Top";
+  const dischargeLabel =
+    isContainer || isPlaten
+      ? "Closed Base"
+      : config.discharge ?? "Open Bottom";
+  const specialLabel = config.specialFeature ?? "None";
+  const printingLabel = config.specs.printing ?? "Unprinted";
+
+  const summaryText = useMemo(
+    () =>
+      [
+        `Bag Construction: ${constructionLabel}`,
+        `Lifting Configuration: ${liftingLabel}`,
+        `Top / Filling Option: ${fillingLabel}`,
+        `Bottom / Discharge Option: ${dischargeLabel}`,
+        `Special Features: ${specialLabel}`,
+        `Printing / Branding: ${printingLabel}`,
+        `SWL: ${config.specs.safeWorkingLoad} | SF: ${config.specs.safetyFactor}`,
+        `Dimensions: ${config.specs.lengthCm} × ${config.specs.widthCm} × ${config.specs.heightCm} cm`,
+        `GSM: ${config.specs.fabricGsm} | Colour: ${config.specs.fabricColour}`,
+        `Lamination: ${config.specs.lamination} | Liner: ${config.specs.innerLiner}`,
+        `UV Stabilisation: ${config.specs.uvStabilisation}`,
+      ].join("\n"),
+    [
+      constructionLabel,
+      liftingLabel,
+      fillingLabel,
+      dischargeLabel,
+      specialLabel,
+      printingLabel,
+      config.specs,
+    ]
+  );
+
   if (!open) return null;
 
-  const constructionLabel = config.construction ?? "Not selected";
-  const liftingLabel = config.lifting ?? "Not selected";
-  const bottomRunningLabel =
-    config.lifting === "Bottom Running Loop" ? "Yes (4 sides)" : "Not selected";
-  const fillingLabel = config.filling ?? "Not selected";
-  const dischargeLabel = config.discharge ?? "Not selected";
-  const specialLabel = config.specialFeature ?? "Not selected";
-  const printingLabel = config.specs.printing ?? "Not selected";
+  const currentCustomerForDocs = submissionMeta?.customer ?? {
+    name: watchedCustomer.name?.trim() || "Prospective Customer",
+    company: watchedCustomer.company?.trim() || "—",
+    email: watchedCustomer.email?.trim() || "—",
+    phone: watchedCustomer.phone?.trim() || "—",
+    country: watchedCustomer.country?.trim() || "—",
+    additionalRequirements: watchedCustomer.additionalRequirements?.trim() || "",
+  };
 
-  const summaryText = [
-    `Bag Construction: ${constructionLabel}`,
-    `Loop Configuration: ${liftingLabel}`,
-    `Bottom Running Loop: ${bottomRunningLabel}`,
-    `Top Construction: ${fillingLabel}`,
-    `Bottom / Discharge Configuration: ${dischargeLabel}`,
-    `Special Features: ${specialLabel}${
-      config.specialFeature === "Container Bag"
-        ? ` (${config.containerSpouts} left-side open top spout${config.containerSpouts > 1 ? "s" : ""})`
-        : ""
-    }`,
-    `Printing / Branding: ${printingLabel}`,
-    `SWL: ${config.specs.safeWorkingLoad} | SF: ${config.specs.safetyFactor}`,
-    `Dimensions: ${config.specs.lengthCm} × ${config.specs.widthCm} × ${config.specs.heightCm} cm`,
-    `GSM: ${config.specs.fabricGsm} | Colour: ${config.specs.fabricColour}`,
-    `Lamination: ${config.specs.lamination} | Liner: ${config.specs.innerLiner}`,
-    `UV Stabilisation: ${config.specs.uvStabilisation}`,
-  ].join("\n");
+  const buildPdfDoc = () => {
+    setPdfError(null);
+    return generateFibcSpecPdf({
+      inquiryRef: activeRequestId,
+      submittedAt: activeDate,
+      customer: currentCustomerForDocs,
+      config,
+      previewImageJpg: previewImage,
+      logoBase64: logoDataUrl,
+    });
+  };
+
+  const handleDownloadJpg = () => {
+    if (!previewImage) return;
+    const link = document.createElement("a");
+    link.href = previewImage;
+    link.download = `Vihani_Bag_Design_${activeRequestId}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleDownloadPdf = () => {
+    try {
+      const doc = buildPdfDoc();
+      doc.save(`Vihani_FIBC_Quote_${activeRequestId}.pdf`);
+    } catch {
+      setPdfError("Unable to generate PDF. Please check your configuration.");
+    }
+  };
+
+  const handlePreviewPdf = () => {
+    try {
+      const doc = buildPdfDoc();
+      const blob = doc.output("blob");
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+      const url = URL.createObjectURL(blob);
+      setPdfPreviewUrl(url);
+      setActivePreview("pdf");
+    } catch {
+      setPdfError("Unable to generate PDF preview. Please try again.");
+    }
+  };
 
   const onSubmit = async (data: QuoteFormData) => {
     if (submittedRef.current || status === "submitting") return;
@@ -131,17 +258,27 @@ export default function FibcQuoteModal({
         success?: boolean;
         inquiryRef?: string;
         submittedAt?: string;
+        mode?: string;
         error?: string;
       };
 
       if (res.ok && json.success) {
         setSubmissionMeta({
-          inquiryRef: json.inquiryRef || `VT-FIBC-${Date.now()}`,
-          submittedAt: json.submittedAt || new Date().toISOString().slice(0, 10),
+          inquiryRef: json.inquiryRef || draftRef,
+          submittedAt: json.submittedAt || activeDate,
           customer: data,
         });
         setStatus("success");
         reset();
+      } else if (res.status === 503 || json.mode === "preview_only") {
+        // Email delivery not configured: switch to Preview Mode without losing form data
+        submittedRef.current = false;
+        setSubmissionMeta({
+          inquiryRef: draftRef,
+          submittedAt: activeDate,
+          customer: data,
+        });
+        setStatus("preview_mode");
       } else {
         submittedRef.current = false;
         setErrorMessage(json.error || null);
@@ -154,34 +291,44 @@ export default function FibcQuoteModal({
     }
   };
 
-  const handleDownloadJpg = () => {
-    if (!previewImage) return;
-    const link = document.createElement("a");
-    link.href = previewImage;
-    link.download = "final-bag-design.jpg";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
-
-  const handleDownloadPdf = () => {
-    if (!submissionMeta) return;
-    const doc = generateFibcSpecPdf({
-      inquiryRef: submissionMeta.inquiryRef,
-      submittedAt: submissionMeta.submittedAt,
-      customer: {
-        name: submissionMeta.customer.name,
-        company: submissionMeta.customer.company,
-        email: submissionMeta.customer.email,
-        phone: submissionMeta.customer.phone,
-        country: submissionMeta.customer.country,
-        additionalRequirements: submissionMeta.customer.additionalRequirements,
-      },
-      config,
-      previewImageJpg: previewImage,
-    });
-    doc.save("bag-specifications.pdf");
-  };
+  const previewToolbar = (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      <button
+        type="button"
+        onClick={() => setActivePreview("email")}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-white hover:border-[#005B7F] text-xs font-medium text-primary-text hover:text-[#005B7F] transition-colors"
+      >
+        <Mail size={13} className="text-[#005B7F]" />
+        <span>Preview Email</span>
+      </button>
+      <button
+        type="button"
+        onClick={handlePreviewPdf}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-white hover:border-[#005B7F] text-xs font-medium text-primary-text hover:text-[#005B7F] transition-colors"
+      >
+        <Eye size={13} className="text-[#005B7F]" />
+        <span>Preview PDF</span>
+      </button>
+      <button
+        type="button"
+        onClick={handleDownloadPdf}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#005B7F] bg-[#F1F6F8] hover:bg-[#E4EFF4] text-xs font-medium text-[#005B7F] transition-colors"
+      >
+        <FileText size={13} />
+        <span>Download PDF</span>
+      </button>
+      {previewImage && (
+        <button
+          type="button"
+          onClick={handleDownloadJpg}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#005B7F] bg-white hover:bg-[#F1F6F8] text-xs font-medium text-[#005B7F] transition-colors"
+        >
+          <Download size={13} />
+          <span>Download Design JPG</span>
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -211,8 +358,155 @@ export default function FibcQuoteModal({
         </div>
 
         <div data-lenis-prevent className="p-6 max-h-[82vh] overflow-y-auto overscroll-contain">
+          {/* Email Preview Overlay */}
+          {activePreview === "email" && (
+            <div className="mb-5 rounded-xl border border-[#005B7F]/35 bg-white shadow-md overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#005B7F] text-white text-xs">
+                <span className="font-semibold">Email Preview (Vihani Quote Request)</span>
+                <button
+                  type="button"
+                  onClick={() => setActivePreview("none")}
+                  className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px]"
+                >
+                  Close Preview
+                </button>
+              </div>
+              <div className="p-4 text-xs space-y-2.5 bg-[#FAFBFC] border-b border-border">
+                <div>
+                  <span className="text-secondary-text font-medium">To:</span>{" "}
+                  <span className="text-primary-text font-semibold">{ENQUIRY_RECIPIENT_EMAIL}</span>
+                </div>
+                <div>
+                  <span className="text-secondary-text font-medium">Reply-To:</span>{" "}
+                  <span className="text-primary-text">{currentCustomerForDocs.email}</span>
+                </div>
+                <div>
+                  <span className="text-secondary-text font-medium">Subject:</span>{" "}
+                  <span className="text-primary-text font-semibold">
+                    New FIBC Bag Design Quote Request - Vihani Transoceanic
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-secondary-text font-medium">Attachments:</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-border text-[#005B7F] font-mono text-[11px]">
+                    <FileText size={11} />
+                    Vihani_FIBC_Quote_{activeRequestId}.pdf
+                  </span>
+                  {previewImage && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-border text-[#005B7F] font-mono text-[11px]">
+                      <ImageIcon size={11} />
+                      Vihani_Bag_Design_{activeRequestId}.jpg
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="p-4 text-xs text-primary-text space-y-3 leading-relaxed">
+                <p>Dear Dhrutika,</p>
+                <p>
+                  A new FIBC / Jumbo Bag quote request (Ref: <strong>{activeRequestId}</strong>) has
+                  been submitted through the Vihani Transoceanic website.
+                </p>
+                <div className="rounded-lg border border-border bg-[#FAFBFC] p-3 grid sm:grid-cols-2 gap-1.5 text-[11px]">
+                  <div><strong>Customer:</strong> {currentCustomerForDocs.name}</div>
+                  <div><strong>Company:</strong> {currentCustomerForDocs.company}</div>
+                  <div><strong>Email:</strong> {currentCustomerForDocs.email}</div>
+                  <div><strong>Phone:</strong> {currentCustomerForDocs.phone}</div>
+                  <div><strong>Destination:</strong> {currentCustomerForDocs.country}</div>
+                  <div><strong>Quantity:</strong> {config.specs.quantity} bags</div>
+                </div>
+                <pre className="whitespace-pre-wrap font-sans text-[11px] bg-white border border-border rounded-lg p-3 text-secondary-text">
+                  {summaryText}
+                </pre>
+                {currentCustomerForDocs.additionalRequirements && (
+                  <p className="text-[11px]">
+                    <strong>Additional Requirements:</strong>{" "}
+                    {currentCustomerForDocs.additionalRequirements}
+                  </p>
+                )}
+                <p>
+                  Regards,
+                  <br />
+                  Vihani Transoceanic Website - Automated Quote System
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* PDF Preview Overlay */}
+          {activePreview === "pdf" && pdfPreviewUrl && (
+            <div className="mb-5 rounded-xl border border-[#005B7F]/35 bg-white shadow-md overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#005B7F] text-white text-xs">
+                <span className="font-semibold">
+                  PDF Preview — Vihani_FIBC_Quote_{activeRequestId}.pdf
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    className="px-2.5 py-0.5 rounded bg-white text-[#005B7F] font-semibold text-[11px]"
+                  >
+                    Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePreview("none")}
+                    className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px]"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              <iframe
+                src={pdfPreviewUrl}
+                title="Vihani FIBC Quote PDF Preview"
+                className="w-full h-[380px] border-0 bg-slate-100"
+              />
+            </div>
+          )}
+
+          {/* JPG Preview Overlay */}
+          {activePreview === "jpg" && previewImage && (
+            <div className="mb-5 rounded-xl border border-[#005B7F]/35 bg-white shadow-md overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#005B7F] text-white text-xs">
+                <span className="font-semibold">
+                  3D Design Preview — Vihani_Bag_Design_{activeRequestId}.jpg
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadJpg}
+                    className="px-2.5 py-0.5 rounded bg-white text-[#005B7F] font-semibold text-[11px]"
+                  >
+                    Download JPG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePreview("none")}
+                    className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px]"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              <div className="p-4 bg-white flex justify-center">
+                <img
+                  src={previewImage}
+                  alt="Configured 3D FIBC bag design"
+                  className="max-h-[300px] w-auto object-contain rounded-lg border border-border"
+                />
+              </div>
+            </div>
+          )}
+
+          {pdfError && (
+            <div className="mb-4 p-3 bg-red-50 rounded-xl border border-red-200 text-xs text-red-700 flex items-center gap-2">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>{pdfError}</span>
+            </div>
+          )}
+
           {status === "success" && submissionMeta ? (
-            <div className="py-8 text-center">
+            <div className="py-6 text-center">
               <div className="p-4 bg-green-50 rounded-full w-14 h-14 mx-auto mb-4 flex items-center justify-center">
                 <CheckCircle size={26} className="text-green-600" />
               </div>
@@ -223,57 +517,97 @@ export default function FibcQuoteModal({
                 Inquiry Reference: {submissionMeta.inquiryRef}
               </p>
               <p className="text-sm text-secondary-text max-w-md mx-auto mb-6">
-                Your quotation request has been successfully submitted. Our team will review your
-                requirements and get back to you.
+                Your bag design and quotation request have been submitted successfully. Our team
+                will contact you shortly.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 mb-6">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6">
+                <button
+                  type="button"
+                  onClick={() => setActivePreview("email")}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border text-primary-text hover:border-[#005B7F] hover:text-[#005B7F] text-xs font-medium transition-colors"
+                >
+                  <Mail size={14} />
+                  <span>Preview Email</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePreviewPdf}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border text-primary-text hover:border-[#005B7F] hover:text-[#005B7F] text-xs font-medium transition-colors"
+                >
+                  <Eye size={14} />
+                  <span>Preview PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#005B7F] text-[#005B7F] hover:bg-[#F1F6F8] text-xs font-medium transition-colors"
+                >
+                  <FileText size={14} />
+                  <span>Download PDF</span>
+                </button>
                 {previewImage && (
                   <button
                     type="button"
                     onClick={handleDownloadJpg}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#005B7F] text-[#005B7F] hover:bg-[#F1F6F8] text-xs font-medium transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#005B7F] text-[#005B7F] hover:bg-[#F1F6F8] text-xs font-medium transition-colors"
                   >
                     <Download size={14} />
-                    <span>Download Design (JPG)</span>
+                    <span>Download Design JPG</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#005B7F] text-[#005B7F] hover:bg-[#F1F6F8] text-xs font-medium transition-colors"
-                >
-                  <FileText size={14} />
-                  <span>Download Specifications (PDF)</span>
-                </button>
               </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  setStatus("idle");
-                  setSubmissionMeta(null);
-                  submittedRef.current = false;
-                  onClose();
-                }}
-                className="btn-primary text-sm"
+                onClick={onClose}
+                className="px-6 py-2.5 rounded-full bg-[#005B7F] text-white text-sm font-medium hover:bg-[#004763] transition-colors"
               >
                 Return to Configurator
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-              <div className="rounded-xl border border-border bg-[#F8FAFC] p-4">
-                <div className="flex flex-col sm:flex-row gap-4 items-start">
-                  {previewImage && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={previewImage}
-                      alt="3/4 perspective FIBC configuration render"
-                      className="w-28 h-24 object-contain rounded-lg border border-border bg-white shrink-0"
-                    />
+              {status === "preview_mode" && (
+                <div className="p-4 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 text-xs space-y-2">
+                  <div className="flex items-start gap-2.5">
+                    <Info size={16} className="shrink-0 mt-0.5 text-amber-700" />
+                    <div>
+                      <p className="font-semibold">Preview Mode</p>
+                      <p className="mt-0.5 leading-relaxed">
+                        Email delivery is not configured yet. You can preview your quote and
+                        download the bag design PDF or JPG.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Bag render & configuration summary + local preview/download actions */}
+              <div className="p-4 rounded-xl border border-border bg-[#FAFBFC] space-y-3">
+                <div className="grid sm:grid-cols-[140px_1fr] gap-4 items-center">
+                  {previewImage ? (
+                    <button
+                      type="button"
+                      onClick={() => setActivePreview("jpg")}
+                      className="group relative aspect-[4/3] rounded-lg border border-border bg-white overflow-hidden"
+                      title="Click to preview full-size 3D bag JPG"
+                    >
+                      <img
+                        src={previewImage}
+                        alt="Configured 3D FIBC bag"
+                        className="w-full h-full object-contain"
+                      />
+                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-white/90 border border-border text-[9px] font-medium text-[#005B7F]">
+                        Preview JPG
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="aspect-[4/3] rounded-lg border border-border bg-white flex items-center justify-center text-[11px] text-secondary-text">
+                      3D Render Ready
+                    </div>
                   )}
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs flex-1 w-full">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                     <div>
                       <span className="text-secondary-text">Construction:</span>{" "}
                       <span className="font-medium text-primary-text">{constructionLabel}</span>
@@ -287,19 +621,11 @@ export default function FibcQuoteModal({
                       <span className="font-medium text-primary-text">{fillingLabel}</span>
                     </div>
                     <div>
-                      <span className="text-secondary-text">Discharge:</span>{" "}
+                      <span className="text-secondary-text">Bottom:</span>{" "}
                       <span className="font-medium text-primary-text">{dischargeLabel}</span>
                     </div>
                     <div>
-                      <span className="text-secondary-text">Feature:</span>{" "}
-                      <span className="font-medium text-primary-text">{specialLabel}</span>
-                    </div>
-                    <div>
-                      <span className="text-secondary-text">Printing:</span>{" "}
-                      <span className="font-medium text-primary-text">{printingLabel}</span>
-                    </div>
-                    <div>
-                      <span className="text-secondary-text">Size:</span>{" "}
+                      <span className="text-secondary-text">Dimensions:</span>{" "}
                       <span className="font-medium text-primary-text">
                         {config.specs.lengthCm} × {config.specs.widthCm} × {config.specs.heightCm} cm
                       </span>
@@ -310,6 +636,8 @@ export default function FibcQuoteModal({
                     </div>
                   </div>
                 </div>
+
+                {previewToolbar}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-border bg-white text-xs">
@@ -333,9 +661,8 @@ export default function FibcQuoteModal({
                 <div className="p-3.5 bg-red-50 rounded-xl border border-red-200 flex items-center gap-2.5 text-red-700 text-xs">
                   <AlertCircle size={15} className="shrink-0" />
                   <span>
-                    {errorMessage
-                      ? `${errorMessage} You can also email ${ENQUIRY_RECIPIENT_EMAIL}.`
-                      : `Submission failed. Please try again or email ${ENQUIRY_RECIPIENT_EMAIL}.`}
+                    {errorMessage ||
+                      "We could not submit your quotation request. Please try again."}
                   </span>
                 </div>
               )}

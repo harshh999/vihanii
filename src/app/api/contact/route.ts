@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import fs from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import { generateFibcSpecPdf } from "@/lib/fibc/generateSpecPdf";
 import {
@@ -111,17 +113,18 @@ export async function POST(req: NextRequest) {
     const fc = data.fibcConfig;
     const orUnselected = (val: string | null | undefined) =>
       val ? escapeHtml(val) : "Not selected";
+    const isContainer = fc?.specialFeature === "Container Bag";
+    const isPlaten = fc?.specialFeature === "Platen Bags";
     const fibcHtml = fc
       ? `
   <div style="margin-top: 24px; padding: 16px; background-color: #F8FAFC; border: 1px solid #E5ECEF; border-radius: 8px;">
     <h3 style="color: #005B7F; margin: 0 0 12px 0; font-size: 16px;">Custom FIBC Configuration</h3>
     <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-      <tr><td style="padding: 6px 0; color: #647782; width: 190px;">1. Bag Construction</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.construction)}</td></tr>
-      <tr><td style="padding: 6px 0; color: #647782;">2. Loop Configuration</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.lifting)}</td></tr>
-      <tr><td style="padding: 6px 0; color: #647782;">Bottom Running Loop</td><td style="padding: 6px 0;">${fc.lifting === "Bottom Running Loop" ? "Selected (4 sides)" : "Not selected"}</td></tr>
-      <tr><td style="padding: 6px 0; color: #647782;">3. Top Construction</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.filling)}</td></tr>
-      <tr><td style="padding: 6px 0; color: #647782;">4. Bottom / Discharge</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.discharge)}</td></tr>
-      <tr><td style="padding: 6px 0; color: #647782;">5. Special Features</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.specialFeature)}${fc.specialFeature === "Container Bag" && fc.containerSpouts ? ` (${fc.containerSpouts} upper-right open spout${fc.containerSpouts > 1 ? "s" : ""})` : ""}</td></tr>
+      <tr><td style="padding: 6px 0; color: #647782; width: 190px;">1. Bag Construction</td><td style="padding: 6px 0; font-weight: 600;">${isContainer ? "Container Bag (Wide Rectangular Cuboid)" : isPlaten ? "Platen Bags (Rectangular Cuboid)" : orUnselected(fc.construction)}</td></tr>
+      <tr><td style="padding: 6px 0; color: #647782;">2. Lifting Configuration</td><td style="padding: 6px 0; font-weight: 600;">${isPlaten ? "Integrated Front &amp; Back Vertical Webbing Loops" : orUnselected(fc.lifting)}</td></tr>
+      <tr><td style="padding: 6px 0; color: #647782;">3. Top / Filling Option</td><td style="padding: 6px 0; font-weight: 600;">${isContainer ? "Full Right-Side Flap Opening" : isPlaten ? "Closed Top Panel" : orUnselected(fc.filling)}</td></tr>
+      <tr><td style="padding: 6px 0; color: #647782;">4. Bottom / Discharge</td><td style="padding: 6px 0; font-weight: 600;">${isContainer || isPlaten ? "Closed Base" : orUnselected(fc.discharge)}</td></tr>
+      <tr><td style="padding: 6px 0; color: #647782;">5. Special Features</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.specialFeature)}</td></tr>
       <tr><td style="padding: 6px 0; color: #647782;">Printing / Branding</td><td style="padding: 6px 0; font-weight: 600;">${orUnselected(fc.specs.printing)}</td></tr>
       <tr><td style="padding: 6px 0; color: #647782;">Safe Working Load</td><td style="padding: 6px 0;">${escapeHtml(fc.specs.safeWorkingLoad)}</td></tr>
       <tr><td style="padding: 6px 0; color: #647782;">Safety Factor</td><td style="padding: 6px 0;">${escapeHtml(fc.specs.safetyFactor)}</td></tr>
@@ -134,7 +137,6 @@ export async function POST(req: NextRequest) {
       <tr><td style="padding: 6px 0; color: #647782;">Quantity</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(fc.specs.quantity)}</td></tr>
       ${fc.specs.additionalInstructions ? `<tr><td style="padding: 6px 0; color: #647782;">Additional Instructions</td><td style="padding: 6px 0;">${escapeHtml(fc.specs.additionalInstructions)}</td></tr>` : ""}
     </table>
-    ${data.previewImage ? `<div style="margin-top: 16px;"><p style="font-size: 12px; color: #647782; margin: 0 0 8px 0;">3D Configuration Preview:</p><img src="cid:fibc-preview" alt="3D FIBC Bag Preview" style="max-width: 100%; border-radius: 8px; border: 1px solid #E5ECEF;" /></div>` : ""}
   </div>`
       : "";
 
@@ -153,36 +155,74 @@ export async function POST(req: NextRequest) {
     ) {
       const isJpg = data.previewImage.startsWith("data:image/jpeg;base64,");
       attachments.push({
-        filename: isJpg ? "final-bag-design.jpg" : "final-bag-design.png",
+        filename: isJpg
+          ? `Vihani_Bag_Design_${inquiryRef}.jpg`
+          : `Vihani_Bag_Design_${inquiryRef}.png`,
         content: data.previewImage.replace(/^data:image\/(?:jpeg|png);base64,/, ""),
         encoding: "base64",
-        cid: "fibc-preview",
         contentType: isJpg ? "image/jpeg" : "image/png",
       });
     }
 
+    const pdfFilename = `Vihani_FIBC_Quote_${inquiryRef}.pdf`;
     if (fc) {
-      const pdfDoc = generateFibcSpecPdf({
-        inquiryRef,
-        submittedAt,
-        customer: {
-          name: data.name,
-          company: data.company,
-          email: data.email,
-          phone: data.phone,
-          country: data.deliveryDestination,
-          additionalRequirements: data.message,
-        },
-        config: fc,
-        previewImageJpg: data.previewImage,
-      });
-      const pdfBuffer = Buffer.from(pdfDoc.output("arraybuffer"));
-      attachments.push({
-        filename: "bag-specifications.pdf",
-        content: pdfBuffer,
-        contentType: "application/pdf",
-      });
+      try {
+        let logoBase64: string | null = null;
+        try {
+          const logoPath = path.join(process.cwd(), "public", "vihani-logo-white.png");
+          if (fs.existsSync(logoPath)) {
+            logoBase64 = `data:image/png;base64,${fs.readFileSync(logoPath).toString("base64")}`;
+          }
+        } catch {
+          logoBase64 = null;
+        }
+
+        const pdfDoc = generateFibcSpecPdf({
+          inquiryRef,
+          submittedAt,
+          customer: {
+            name: data.name,
+            company: data.company,
+            email: data.email,
+            phone: data.phone,
+            country: data.deliveryDestination,
+            additionalRequirements: data.message,
+          },
+          config: fc,
+          previewImageJpg: data.previewImage,
+          logoBase64,
+        });
+        const pdfBuffer = Buffer.from(pdfDoc.output("arraybuffer"));
+        if (!pdfBuffer.length) {
+          throw new Error("Generated PDF buffer is empty");
+        }
+        attachments.push({
+          filename: pdfFilename,
+          content: pdfBuffer,
+          contentType: "application/pdf",
+        });
+      } catch (pdfErr) {
+        console.error("[contact/route] PDF generation failed", {
+          inquiryRef,
+          error: pdfErr instanceof Error ? pdfErr.message : String(pdfErr),
+        });
+        return NextResponse.json(
+          { error: "Failed to generate quotation specification PDF. Please try again." },
+          { status: 500 }
+        );
+      }
     }
+
+    const quoteIntroHtml = fc
+      ? `<p style="font-size: 14px; line-height: 1.6; color: #172B35; margin: 0 0 18px 0;">
+          Dear Dhrutika,<br /><br />
+          A new FIBC / Jumbo Bag quote request has been submitted through the Vihani Transoceanic website.<br />
+          Please find the attached PDF (<strong>${pdfFilename}</strong>) containing the customer's bag design, 3D preview, and complete technical specifications.<br /><br />
+          Please review the requirements and contact the customer regarding pricing and production feasibility.<br /><br />
+          Regards,<br />
+          Vihani Transoceanic Website - Automated Quote System
+        </p>`
+      : "";
 
     const emailHtml = `
 <!DOCTYPE html>
@@ -197,6 +237,7 @@ export async function POST(req: NextRequest) {
       ${fc ? "Custom FIBC Bag Quotation Request" : "New Industrial Packaging Requirement"}
     </p>
   </div>
+  ${quoteIntroHtml}
   
   <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
     <tr><td style="padding: 10px 0; color: #647782; width: 160px; border-bottom: 1px solid #E5ECEF;">Inquiry Reference</td><td style="padding: 10px 0; font-weight: 600; color: #005B7F; border-bottom: 1px solid #E5ECEF;">${inquiryRef} (${submittedAt})</td></tr>
@@ -222,7 +263,7 @@ export async function POST(req: NextRequest) {
       kind: fc ? "quote" : "contact",
       replyTo: data.email,
       subject: fc
-        ? "New FIBC Design Quote Request - Vihani Transoceanic"
+        ? "New FIBC Bag Design Quote Request - Vihani Transoceanic"
         : "New Business Enquiry - VIHANI Transoceanic",
       html: emailHtml,
       attachments,
@@ -256,7 +297,13 @@ Message: ${data.message || "—"}
       );
     }
     if (error instanceof EmailConfigError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
+      return NextResponse.json(
+        {
+          error: error.message,
+          mode: "preview_only",
+        },
+        { status: 503 }
+      );
     }
     if (error instanceof EmailDeliveryError) {
       return NextResponse.json({ error: error.message }, { status: 502 });

@@ -58,6 +58,8 @@ export default function FibcBagModel({
   const baseHex =
     specs.fabricColour === "Blue"
       ? "#24729E"
+      : specs.fabricColour === "Black"
+      ? "#1A1F24"
       : specs.fabricColour === "Custom"
       ? specs.customColourHex || "#DCE4EA"
       : "#F3F6F8";
@@ -69,8 +71,18 @@ export default function FibcBagModel({
 
   const isLaminated = specs.lamination === "Laminated";
   const roughness = isLaminated ? 0.42 : 0.78;
-  const seamColor = specs.fabricColour === "Blue" ? "#E2EEF4" : "#005B7F";
-  const strapColor = specs.fabricColour === "Blue" ? "#0E3C56" : "#005B7F";
+  const seamColor =
+    specs.fabricColour === "Blue"
+      ? "#E2EEF4"
+      : specs.fabricColour === "Black"
+      ? "#3D4C56"
+      : "#005B7F";
+  const strapColor =
+    specs.fabricColour === "Blue"
+      ? "#0E3C56"
+      : specs.fabricColour === "Black"
+      ? "#0B3B59"
+      : "#005B7F";
 
   const dims: BagDimensions = {
     w,
@@ -106,15 +118,12 @@ export default function FibcBagModel({
       {isPlaten ? (
         <PlatenBagGeometry
           dims={dims}
-          hasClosedTopDeck={hasClosedTopDeck}
-          hasClosedBottomDeck={hasClosedBottomDeck}
+          hasClosedTopDeck={true}
+          hasClosedBottomDeck={true}
         />
       ) : isContainer ? (
         <>
-          <ContainerBagGeometry
-            containerSpouts={containerSpouts}
-            dims={dims}
-          />
+          <ContainerBagGeometry dims={dims} />
           <LiftingGeometry lifting={lifting} dims={dims} />
         </>
       ) : (
@@ -128,12 +137,12 @@ export default function FibcBagModel({
           />
 
           <LiftingGeometry lifting={lifting} dims={dims} />
+
+          <TopGeometry filling={filling} dims={dims} />
+
+          <BottomGeometry discharge={discharge} dims={dims} />
         </>
       )}
-
-      <TopGeometry filling={filling} dims={dims} />
-
-      <BottomGeometry discharge={discharge} dims={dims} />
 
       {/* Special Features overlays */}
       {linerVisible && (

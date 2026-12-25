@@ -78,6 +78,7 @@ export function createWovenTexture(
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(4, 4);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
   return tex;
 }
 
