@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, Check, FileText } from "lucide-react";
 import {
+  BAG_SELECTION_OPTIONS,
   COLOUR_OPTIONS,
   CONSTRUCTION_OPTIONS,
   DEFAULT_FIBC_CONFIG,
@@ -18,11 +19,11 @@ import {
   PRINTING_OPTIONS,
   sanitizeConfigForSpecialFeature,
   SF_OPTIONS,
-  SPECIAL_FEATURE_OPTIONS,
   STAGE_METADATA,
   SWL_OPTIONS,
   UV_OPTIONS,
   type BagConstruction,
+  type BagSelectionType,
   type FibcConfiguration,
   type FibcSpecs,
 } from "./fibcConfig";
@@ -97,6 +98,22 @@ export default function FibcConfigurator() {
   const liftingAllowed = isLiftingAllowedForFeature(config.specialFeature);
   const fillingAllowed = isFillingAllowedForFeature(config.specialFeature);
   const dischargeAllowed = isDischargeAllowedForFeature(config.specialFeature);
+
+  const handleSelectBagSelection = (value: BagSelectionType) => {
+    setConfig((prev) => {
+      const nextSelection = prev.bagSelection === value ? null : value;
+      return sanitizeConfigForSpecialFeature({
+        ...prev,
+        bagSelection: nextSelection,
+      });
+    });
+    if (
+      (value === "Container Bag" || value === "Platen Bag") &&
+      config.bagSelection !== value
+    ) {
+      setStage(6);
+    }
+  };
 
   const handleSelectConstruction = (value: BagConstruction) => {
     setConfig((prev) => {
@@ -233,21 +250,45 @@ export default function FibcConfigurator() {
               className="space-y-2.5 max-h-[430px] overflow-y-auto overscroll-contain pr-1"
             >
               {stage === 1 &&
-                CONSTRUCTION_OPTIONS.map((opt) => (
+                BAG_SELECTION_OPTIONS.map((opt) => (
                   <OptionCard
-                    key={opt.value}
+                    key={opt.id}
                     title={opt.value}
                     desc={opt.desc}
-                    selected={config.construction === opt.value}
-                    onClick={() => handleSelectConstruction(opt.value)}
+                    selected={config.bagSelection === opt.value}
+                    onClick={() => handleSelectBagSelection(opt.value)}
                   />
                 ))}
 
               {stage === 2 && (
                 <>
+                  {(config.bagSelection === "Container Bag" ||
+                    config.bagSelection === "Platen Bag") && (
+                    <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
+                      {config.bagSelection} uses a standard rectangular cuboid with no additional construction steps.
+                    </p>
+                  )}
+                  {CONSTRUCTION_OPTIONS.map((opt) => (
+                    <OptionCard
+                      key={opt.value}
+                      title={opt.value}
+                      desc={opt.desc}
+                      selected={config.construction === opt.value}
+                      disabled={
+                        config.bagSelection === "Container Bag" ||
+                        config.bagSelection === "Platen Bag"
+                      }
+                      onClick={() => handleSelectConstruction(opt.value)}
+                    />
+                  ))}
+                </>
+              )}
+
+              {stage === 3 && (
+                <>
                   {!liftingAllowed && (
                     <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
-                      Platen Bags use integrated vertical front/back webbing loops. Separate lifting options are disabled.
+                      Platen Bag uses integrated length-oriented webbing loops. Separate lifting options are disabled.
                     </p>
                   )}
                   {allowedLiftingOptions.map((opt) => (
@@ -256,9 +297,9 @@ export default function FibcConfigurator() {
                       title={opt.value}
                       desc={opt.desc}
                       selected={config.lifting === opt.value}
-                      disabled={!liftingAllowed}
+                      disabled={!liftingAllowed || config.bagSelection === "Container Bag"}
                       onClick={() => {
-                        if (!liftingAllowed) return;
+                        if (!liftingAllowed || config.bagSelection === "Container Bag") return;
                         setConfig((p) => ({
                           ...p,
                           lifting: p.lifting === opt.value ? null : opt.value,
@@ -269,7 +310,7 @@ export default function FibcConfigurator() {
                 </>
               )}
 
-              {stage === 3 && (
+              {stage === 4 && (
                 <>
                   {!fillingAllowed && (
                     <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
@@ -297,12 +338,12 @@ export default function FibcConfigurator() {
                 </>
               )}
 
-              {stage === 4 && (
+              {stage === 5 && (
                 <>
                   {!dischargeAllowed && (
                     <p className="text-xs text-[#005B7F] bg-[#F1F6F8] border border-[#005B7F]/25 rounded-lg px-3 py-2">
                       {config.specialFeature === "Container Bag"
-                        ? "Container Bags use a full right-side flap opening and closed base; discharge spouts are disabled."
+                        ? "Container Bags use a full right-side flap opening and closed base; discharge options are disabled."
                         : "Platen Bags do not support separate bottom discharge options."}
                     </p>
                   )}
@@ -324,25 +365,6 @@ export default function FibcConfigurator() {
                   ))}
                 </>
               )}
-
-              {stage === 5 &&
-                SPECIAL_FEATURE_OPTIONS.map((opt) => (
-                  <OptionCard
-                    key={opt.value}
-                    title={opt.value}
-                    desc={opt.desc}
-                    selected={config.specialFeature === opt.value}
-                    onClick={() =>
-                      setConfig((p) =>
-                        sanitizeConfigForSpecialFeature({
-                          ...p,
-                          specialFeature:
-                            p.specialFeature === opt.value ? null : opt.value,
-                        })
-                      )
-                    }
-                  />
-                ))}
 
               {stage === 6 && (
                 <div className="space-y-3.5">
@@ -498,7 +520,15 @@ export default function FibcConfigurator() {
               <button
                 type="button"
                 disabled={stage === 1}
-                onClick={() => setStage((s) => Math.max(1, s - 1))}
+                onClick={() =>
+                  setStage((s) =>
+                    s === 6 &&
+                    (config.bagSelection === "Container Bag" ||
+                      config.bagSelection === "Platen Bag")
+                      ? 1
+                      : Math.max(1, s - 1)
+                  )
+                }
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border bg-white text-xs font-medium text-primary-text hover:border-[#005B7F] disabled:opacity-40 transition-colors"
               >
                 <ArrowLeft size={14} />

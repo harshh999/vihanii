@@ -12,6 +12,7 @@ import { faqs } from "@/lib/content/faqs";
 import HeroSection from "@/components/home/HeroSection";
 import CompanySection from "@/components/home/CompanySection";
 import CapabilitiesSection from "@/components/home/CapabilitiesSection";
+import FibcCustomizerShowcase from "@/components/home/FibcCustomizerShowcase";
 import GsapScope from "@/components/motion/GsapScope";
 import { XRayLensHero } from "@/components/ui/xraylenshero";
 import { saveProductOrigin } from "@/lib/navigation/productOrigin";
@@ -273,7 +274,7 @@ function IndustriesSection() {
     {
       slug: "cement-construction",
       name: t("home.industries_cards.cement.name"),
-      image: "/images/industries/cement.webp",
+      image: "/images/industries/cement.jpg",
       alt: "Block-bottom and pinch-bottom cement bags",
       imageAvailable: true,
       description: t("home.industries_cards.cement.desc"),
@@ -281,7 +282,7 @@ function IndustriesSection() {
     {
       slug: "chemicals",
       name: t("home.industries_cards.chemicals.name"),
-      image: "/images/industries/chemicals.webp",
+      image: "/images/industries/chemicals.jpg",
       alt: "Industrial chemical powder and granule bulk bags",
       imageAvailable: true,
       description: t("home.industries_cards.chemicals.desc"),
@@ -486,6 +487,7 @@ export default function HomePage() {
       <CapabilitiesSection />
       <ManufacturingPreviewSection />
       <ProductShowcaseSection />
+      <FibcCustomizerShowcase />
       <IndustriesSection />
       <FAQSection />
       <XRayLensHero

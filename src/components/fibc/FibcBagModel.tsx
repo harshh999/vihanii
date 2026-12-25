@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { FibcConfiguration } from "./fibcConfig";
-import { createWovenTexture, type BagDimensions } from "./model/textures";
+import {
+  createWovenTexture,
+  drawWovenCanvas,
+  type BagDimensions,
+} from "./model/textures";
 import BagBodyGeometry from "./model/BagBodyGeometry";
 import PlatenBagGeometry from "./model/PlatenBagGeometry";
 import ContainerBagGeometry from "./model/ContainerBagGeometry";
@@ -64,13 +68,51 @@ export default function FibcBagModel({
       ? specs.customColourHex || "#DCE4EA"
       : "#F3F6F8";
 
-  const wovenTex = useMemo(
-    () => createWovenTexture(baseHex, specialFeature),
-    [baseHex, specialFeature]
-  );
-
   const isLaminated = specs.lamination === "Laminated";
   const roughness = isLaminated ? 0.42 : 0.78;
+
+  // Persistent CanvasTexture updated in-place to prevent StrictMode disposal / stale GPU texture bugs
+  const wovenTex = useMemo(
+    () => createWovenTexture(baseHex, specialFeature),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  useEffect(() => {
+    const canvas = wovenTex.image as HTMLCanvasElement | undefined;
+    if (canvas) {
+      drawWovenCanvas(canvas, baseHex, specialFeature);
+      wovenTex.needsUpdate = true;
+    }
+  }, [wovenTex, baseHex, specialFeature]);
+
+  // Centralized fabric materials shared deterministically across all normal bag panels
+  const { fabricMaterial, fabricDoubleMaterial } = useMemo(() => {
+    const front = new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      map: wovenTex,
+      roughness,
+      metalness: 0.02,
+      side: THREE.FrontSide,
+    });
+    const dbl = new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      map: wovenTex,
+      roughness,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    return { fabricMaterial: front, fabricDoubleMaterial: dbl };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wovenTex]);
+
+  useEffect(() => {
+    fabricMaterial.roughness = roughness;
+    fabricMaterial.needsUpdate = true;
+    fabricDoubleMaterial.roughness = roughness;
+    fabricDoubleMaterial.needsUpdate = true;
+  }, [fabricMaterial, fabricDoubleMaterial, roughness]);
+
   const seamColor =
     specs.fabricColour === "Blue"
       ? "#E2EEF4"
@@ -96,6 +138,8 @@ export default function FibcBagModel({
     isCircular,
     isContainer,
     wovenTex,
+    fabricMaterial,
+    fabricDoubleMaterial,
     seamColor,
     strapColor,
     roughness,

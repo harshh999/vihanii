@@ -1,3 +1,10 @@
+export type BagSelectionType =
+  | "Type A / Type B"
+  | "Type C"
+  | "Container Bag"
+  | "Ventilated Bag"
+  | "Platen Bag";
+
 export type BagConstruction =
   | "Circular Bag"
   | "U-Panel Bag"
@@ -55,6 +62,7 @@ export interface FibcSpecs {
 }
 
 export interface FibcConfiguration {
+  bagSelection?: BagSelectionType | null;
   construction: BagConstruction | null;
   lifting: LiftingOption | null;
   filling: FillingOption | null;
@@ -65,6 +73,7 @@ export interface FibcConfiguration {
 }
 
 export const DEFAULT_FIBC_CONFIG: FibcConfiguration = {
+  bagSelection: null,
   construction: null,
   lifting: null,
   filling: null,
@@ -89,12 +98,44 @@ export const DEFAULT_FIBC_CONFIG: FibcConfiguration = {
   },
 };
 
+export const BAG_SELECTION_OPTIONS: {
+  id: string;
+  value: BagSelectionType;
+  desc: string;
+}[] = [
+  {
+    id: "type_a_type_b",
+    value: "Type A / Type B",
+    desc: "Normal FIBC Bag and Anti-Static Bag with all standard construction and customization options.",
+  },
+  {
+    id: "type_c",
+    value: "Type C",
+    desc: "Conductive FIBC Bag with interwoven conductive surface and full customization options.",
+  },
+  {
+    id: "container_bag",
+    value: "Container Bag",
+    desc: "Standard container bag with full right-side flap opening. Proceeds directly to Final Specifications.",
+  },
+  {
+    id: "ventilated",
+    value: "Ventilated Bag",
+    desc: "FIBC bag with breathable vertical ventilation lines visible by default.",
+  },
+  {
+    id: "platen",
+    value: "Platen Bag",
+    desc: "FIBC bag with length-oriented lifting straps for compressed industrial cargo.",
+  },
+];
+
 export const STAGE_METADATA = [
-  { id: 1, title: "Bag Construction", short: "Construction" },
-  { id: 2, title: "Lifting Options", short: "Lifting" },
-  { id: 3, title: "Filling Options", short: "Filling" },
-  { id: 4, title: "Discharge Options", short: "Discharge" },
-  { id: 5, title: "Special Features", short: "Features" },
+  { id: 1, title: "Bag Selection", short: "Selection" },
+  { id: 2, title: "Bag Construction", short: "Construction" },
+  { id: 3, title: "Lifting Options", short: "Lifting" },
+  { id: 4, title: "Filling Options", short: "Filling" },
+  { id: 5, title: "Discharge Options", short: "Discharge" },
   { id: 6, title: "Technical Specifications", short: "Specs" },
 ] as const;
 
@@ -145,7 +186,7 @@ export const ALL_LIFTING_OPTIONS: { value: LiftingOption; desc: string }[] = [
 ];
 
 const ALLOWED_BY_CONSTRUCTION: Record<BagConstruction, LiftingOption[]> = {
-  "Circular Bag": ["One Loop", "Two Loop"],
+  "Circular Bag": ["Cross Corner Loops", "One Loop", "Two Loop"],
   "U-Panel Bag": [
     "Corner Loops",
     "Cross Corner Loops",
@@ -161,7 +202,6 @@ const ALLOWED_BY_CONSTRUCTION: Record<BagConstruction, LiftingOption[]> = {
   "Baffle Bag": [
     "Corner Loops",
     "Cross Corner Loops",
-    "Bottom Running Loop",
   ],
 };
 
@@ -293,25 +333,54 @@ export function isDischargeAllowedForFeature(
   return specialFeature !== "Container Bag" && specialFeature !== "Platen Bags";
 }
 
+export function mapBagSelectionToSpecialFeature(
+  bagSelection: BagSelectionType | null | undefined
+): SpecialFeature | null {
+  switch (bagSelection) {
+    case "Type C":
+      return "Conductive Bags";
+    case "Container Bag":
+      return "Container Bag";
+    case "Ventilated Bag":
+      return "Ventilated Bags";
+    case "Platen Bag":
+      return "Platen Bags";
+    default:
+      return null;
+  }
+}
+
 export function sanitizeConfigForSpecialFeature(
   config: FibcConfiguration
 ): FibcConfiguration {
-  if (config.specialFeature === "Container Bag") {
+  const feature =
+    config.bagSelection !== undefined
+      ? mapBagSelectionToSpecialFeature(config.bagSelection)
+      : config.specialFeature;
+
+  if (feature === "Container Bag") {
     return {
       ...config,
-      filling: null,
-      discharge: null,
-    };
-  }
-  if (config.specialFeature === "Platen Bags") {
-    return {
-      ...config,
+      specialFeature: feature,
+      construction: null,
       lifting: null,
       filling: null,
       discharge: null,
     };
   }
-  return config;
+  if (feature === "Platen Bags") {
+    return {
+      ...config,
+      specialFeature: feature,
+      lifting: null,
+      filling: null,
+      discharge: null,
+    };
+  }
+  return {
+    ...config,
+    specialFeature: feature,
+  };
 }
 
 export const CONFIGURATOR_CONTACT = {

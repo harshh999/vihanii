@@ -69,16 +69,29 @@ export default function BagBodyGeometry({
   hasClosedTopDeck: boolean;
   hasClosedBottomDeck: boolean;
 }) {
-  const { w, d, h, halfW, halfD, topY, botY, wallT, isCircular, isContainer, wovenTex, seamColor, strapColor, roughness } =
-    dims;
+  const {
+    w,
+    d,
+    h,
+    halfW,
+    halfD,
+    topY,
+    botY,
+    wallT,
+    isCircular,
+    wovenTex,
+    fabricMaterial,
+    fabricDoubleMaterial,
+    seamColor,
+    strapColor,
+  } = dims;
 
   const isUPanel = construction === "U-Panel Bag";
   const is4Panel = construction === "4-Panel Bag";
   const isBaffle = construction === "Baffle Bag";
 
-  // Container Bag always has a closed top deck with 1 or 2 left-side spouts + closed bottom
-  const renderClosedTop = hasClosedTopDeck || isContainer;
-  const renderClosedBottom = hasClosedBottomDeck || isContainer;
+  const renderClosedTop = hasClosedTopDeck;
+  const renderClosedBottom = hasClosedBottomDeck;
 
   // Baffle corner span: straddles each corner so both edges embed cleanly into adjacent inner walls
   const innerHalfW = halfW - wallT;
@@ -89,66 +102,38 @@ export default function BagBodyGeometry({
   return (
     <group>
       {isCircular ? (
-        /* CIRCULAR BAG: Seamless cylindrical woven body */
+        /* CIRCULAR BAG: Seamless cylindrical woven body using centralized DoubleSide fabric material */
         <group>
-          <mesh castShadow receiveShadow>
+          <mesh castShadow material={fabricDoubleMaterial}>
             <cylinderGeometry args={[halfW * 0.96, halfW * 0.98, h, 36, 1, true]} />
-            <meshStandardMaterial
-              map={wovenTex}
-              roughness={roughness}
-              metalness={0.03}
-              side={THREE.FrontSide}
-            />
           </mesh>
-          <mesh>
-            <cylinderGeometry args={[halfW * 0.94, halfW * 0.96, h - 0.004, 36, 1, true]} />
-            <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.BackSide} />
-          </mesh>
+          {!renderClosedBottom && (
+            <mesh position={[0, botY + 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[halfW * 0.96, 36]} />
+              <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.DoubleSide} />
+            </mesh>
+          )}
         </group>
       ) : (
-        /* 4-WALL HOLLOW BODY (Empty Cube, U-Panel, 4-Panel, Baffle, or Container Cuboid) */
+        /* 4-WALL HOLLOW BODY (Empty Cube, U-Panel, 4-Panel, or Baffle) using centralized fabricMaterial */
         <group>
           {/* Front (+Z) */}
-          <mesh position={[0, 0, halfD - wallT / 2]} castShadow>
+          <mesh position={[0, 0, halfD - wallT / 2]} castShadow material={fabricMaterial}>
             <boxGeometry args={[w, h, wallT]} />
-            <meshStandardMaterial
-              map={wovenTex}
-              roughness={roughness}
-              metalness={0.03}
-              side={THREE.DoubleSide}
-            />
           </mesh>
           {/* Back (-Z) */}
-          <mesh position={[0, 0, -halfD + wallT / 2]} castShadow>
+          <mesh position={[0, 0, -halfD + wallT / 2]} castShadow material={fabricMaterial}>
             <boxGeometry args={[w, h, wallT]} />
-            <meshStandardMaterial
-              map={wovenTex}
-              roughness={roughness}
-              metalness={0.03}
-              side={THREE.DoubleSide}
-            />
           </mesh>
           {/* Right (+X) */}
-          <mesh position={[halfW - wallT / 2, 0, 0]} castShadow>
+          <mesh position={[halfW - wallT / 2, 0, 0]} castShadow material={fabricMaterial}>
             <boxGeometry args={[wallT, h, d - wallT * 2]} />
-            <meshStandardMaterial
-              map={wovenTex}
-              roughness={roughness}
-              metalness={0.03}
-              side={THREE.DoubleSide}
-            />
           </mesh>
           {/* Left (-X) */}
-          <mesh position={[-halfW + wallT / 2, 0, 0]} castShadow>
+          <mesh position={[-halfW + wallT / 2, 0, 0]} castShadow material={fabricMaterial}>
             <boxGeometry args={[wallT, h, d - wallT * 2]} />
-            <meshStandardMaterial
-              map={wovenTex}
-              roughness={roughness}
-              metalness={0.03}
-              side={THREE.DoubleSide}
-            />
           </mesh>
-          {/* Dark interior floor/opening indicator only when bottom is open (never on vertical walls) */}
+          {/* Dark interior floor/opening indicator only when bottom is open */}
           {!renderClosedBottom && (
             <mesh position={[0, botY + 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[w - wallT * 2.2, d - wallT * 2.2]} />
@@ -160,25 +145,23 @@ export default function BagBodyGeometry({
 
       {/* TOP DECK */}
       {renderClosedTop && (
-        <mesh position={[0, topY - 0.01, 0]} castShadow receiveShadow>
+        <mesh position={[0, topY - 0.01, 0]} castShadow receiveShadow material={fabricMaterial}>
           {isCircular ? (
             <cylinderGeometry args={[halfW * 0.96, halfW * 0.96, 0.02, 36]} />
           ) : (
             <boxGeometry args={[w - 0.008, 0.02, d - 0.008]} />
           )}
-          <meshStandardMaterial map={wovenTex} roughness={roughness} />
         </mesh>
       )}
 
       {/* BOTTOM DECK */}
       {renderClosedBottom && (
-        <mesh position={[0, botY + 0.01, 0]} castShadow receiveShadow>
+        <mesh position={[0, botY + 0.01, 0]} castShadow receiveShadow material={fabricMaterial}>
           {isCircular ? (
             <cylinderGeometry args={[halfW * 0.98, halfW * 0.98, 0.02, 36]} />
           ) : (
             <boxGeometry args={[w - 0.008, 0.02, d - 0.008]} />
           )}
-          <meshStandardMaterial map={wovenTex} roughness={roughness} />
         </mesh>
       )}
 

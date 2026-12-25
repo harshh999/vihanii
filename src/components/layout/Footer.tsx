@@ -47,18 +47,19 @@ export default function Footer() {
           <div>
             <Link
               href="/"
-              className="inline-block mb-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex flex-col items-start mb-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               aria-label="Vihani Transoceanic Home"
             >
-              <div className="relative h-6 sm:h-7 w-36 flex items-center">
-                <Image
-                  src="/images/logo/vihani-logo-white.png"
-                  alt="Vihani Transoceanic logo"
-                  width={1024}
-                  height={194}
-                  className="h-full w-auto object-contain"
-                />
-              </div>
+              <Image
+                src="/images/logo/vihani-logo-white.png"
+                alt="Vihani Transoceanic logo"
+                width={1024}
+                height={194}
+                className="h-7 sm:h-8 w-auto object-contain object-left"
+              />
+              <span className="mt-1.5 text-[10px] sm:text-[11px] font-medium tracking-[0.29em] text-white uppercase leading-none">
+                TRANSOCEANIC PVT. LTD
+              </span>
             </Link>
             <p className="text-[0.9rem] text-white/75 leading-snug max-w-sm mb-2.5">
               {t("footer.description")}

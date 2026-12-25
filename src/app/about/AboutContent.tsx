@@ -1,15 +1,58 @@
 "use client";
 
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { ENQUIRY_RECIPIENT_EMAIL, SITE } from "@/lib/site";
 import GsapScope from "@/components/motion/GsapScope";
 import { useI18n } from "@/lib/i18n/LanguageContext";
 import InternalPageBanner from "@/components/layout/InternalPageBanner";
 
+const GLANCE_APPLICATIONS = [
+  {
+    name: "Construction",
+    description:
+      "Reliable bulk packaging for construction materials and industrial aggregates.",
+  },
+  {
+    name: "Fertilizer / Chemical",
+    description:
+      "Packaging solutions for fertilizers, chemicals and demanding material handling.",
+  },
+  {
+    name: "Cement",
+    description:
+      "Heavy-duty packaging designed for cement and powdered construction materials.",
+  },
+  {
+    name: "Agriculture",
+    description:
+      "Packaging for agricultural products, raw materials and bulk commodities.",
+  },
+  {
+    name: "Food Grains",
+    description:
+      "Bulk packaging for grains and other agricultural food commodities.",
+  },
+  {
+    name: "Mining",
+    description:
+      "Industrial bulk packaging for minerals, ores and mining materials.",
+  },
+];
+
 export default function AboutContent() {
   const { t } = useI18n();
+  const [appIndex, setAppIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setAppIndex((prev) => (prev + 1) % GLANCE_APPLICATIONS.length);
+    }, 500);
+    return () => clearInterval(timer);
+  }, []);
 
   const briefItems = [
     { label: t("about_page.brief_1_label"), value: t("about_page.brief_1_val") },
@@ -30,6 +73,7 @@ export default function AboutContent() {
       <InternalPageBanner
         title={t("about_page.hero_heading")}
         description={t("about_page.hero_body")}
+        image="/images/about-header-banner-v2.jpg"
       />
 
       {/* Specified around the load */}
@@ -150,19 +194,25 @@ export default function AboutContent() {
               </div>
             </div>
 
-            {/* Right: 2-column first row + full-width second row */}
+            {/* Right: Top 2 blocks + Applications 500ms text-only slider */}
             <div className="md:col-span-7">
               <div className="grid grid-cols-1 sm:grid-cols-2 border-t border-b border-slate-200">
                 <div className="py-6 sm:py-7 sm:pr-8 sm:border-r border-b border-slate-200">
-                  <p className="font-semibold text-[#0a4a6e] text-[clamp(2rem,3.2vw,3.5rem)] leading-[1.1] tracking-[-0.02em]">
-                    5
+                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-slate-500 mb-2">
+                    Packaging Capacity Range
+                  </p>
+                  <p className="font-semibold text-[#0a4a6e] text-[clamp(1.6rem,2.6vw,2.35rem)] leading-[1.15] tracking-[-0.02em]">
+                    10 kg to 2,000 kg
                   </p>
                   <p className="text-[0.95rem] text-slate-600 mt-1.5">
-                    {t("about_page.fact_1_label")}
+                    Packaging solutions for a wide range of industrial requirements.
                   </p>
                 </div>
                 <div className="py-6 sm:py-7 sm:pl-8 border-b border-slate-200">
-                  <p className="font-semibold text-[#0a4a6e] text-[clamp(2rem,3.2vw,3.5rem)] leading-[1.1] tracking-[-0.02em]">
+                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-slate-500 mb-2">
+                    {t("about_page.fact_2_val")}
+                  </p>
+                  <p className="font-semibold text-[#0a4a6e] text-[clamp(1.6rem,2.6vw,2.35rem)] leading-[1.15] tracking-[-0.02em]">
                     {t("about_page.fact_2_val")}
                   </p>
                   <p className="text-[0.95rem] text-slate-600 mt-1.5">
@@ -170,12 +220,27 @@ export default function AboutContent() {
                   </p>
                 </div>
                 <div className="sm:col-span-2 py-6 sm:py-7">
-                  <p className="font-semibold text-[#0a4a6e] text-[clamp(2rem,3.2vw,3.5rem)] leading-[1.1] tracking-[-0.02em]">
-                    10 kg to 2,000 kg
+                  <p className="font-mono text-xs uppercase tracking-[0.14em] text-slate-500 mb-2">
+                    Applications
                   </p>
-                  <p className="text-[0.95rem] text-slate-600 mt-1.5">
-                    {t("about_page.fact_3_label")}
-                  </p>
+                  <div className="min-h-[76px] flex items-center">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={GLANCE_APPLICATIONS[appIndex].name}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.14, ease: "easeOut" }}
+                      >
+                        <p className="font-semibold text-[#0a4a6e] text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.15] tracking-[-0.02em]">
+                          {GLANCE_APPLICATIONS[appIndex].name}
+                        </p>
+                        <p className="text-[0.95rem] text-slate-600 mt-1.5">
+                          {GLANCE_APPLICATIONS[appIndex].description}
+                        </p>
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
                 </div>
               </div>
               <Link

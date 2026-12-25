@@ -163,10 +163,10 @@ export function XRayLensHero({
             className="relative w-full select-none cursor-default touch-pan-y"
             aria-hidden="true"
           >
-            {/* Base visible headline */}
+            {/* Base visible headline (unmasked by default so SSR/initial load never hides text) */}
             <motion.div
               style={
-                shouldReduceMotion
+                !isActive || shouldReduceMotion
                   ? undefined
                   : {
                       WebkitMaskImage: visibleMask,
@@ -178,13 +178,18 @@ export function XRayLensHero({
               {title}
             </motion.div>
 
-            {/* Hidden headline revealed inside the X-Ray lens (identical box & typography) */}
+            {/* Hidden headline revealed inside the X-Ray lens on hover/touch */}
             {!shouldReduceMotion && (
               <motion.div
-                style={{
-                  WebkitMaskImage: hiddenMask,
-                  maskImage: hiddenMask,
-                }}
+                style={
+                  isActive
+                    ? {
+                        WebkitMaskImage: hiddenMask,
+                        maskImage: hiddenMask,
+                        opacity: 1,
+                      }
+                    : { opacity: 0 }
+                }
                 className={cn(
                   headlineLayerClasses,
                   "absolute inset-0 text-[#005B7F] pointer-events-none"

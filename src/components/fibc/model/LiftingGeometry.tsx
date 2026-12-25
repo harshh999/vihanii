@@ -125,17 +125,15 @@ export default function LiftingGeometry({
 }) {
   if (!lifting) return null;
 
-  const { w, d, h, halfW, halfD, topY, botY, isCircular, wovenTex, strapColor } =
+  const { w, d, h, halfW, halfD, topY, botY, isCircular, fabricDoubleMaterial, strapColor } =
     dims;
-
-  const cornerX = isCircular ? halfW * 0.72 : halfW - 0.04;
-  const cornerZ = isCircular ? halfD * 0.72 : halfD - 0.04;
 
   const strapThick = 0.012;
   const wallOffset = strapThick / 2 + 0.001;
+  const minDim = Math.min(w, d, h);
   const cclSpan = Math.min(halfW, halfD) * 0.34;
-  const cclDrop = h * 0.27;
-  const cclArchH = 0.34;
+  const cclDrop = Math.min(0.32, h * 0.25);
+  const cclArchH = Math.max(0.16, Math.min(0.32, minDim * 0.25));
 
   return (
     <group>
@@ -177,66 +175,129 @@ export default function LiftingGeometry({
         })}
 
       {lifting === "Cross Corner Loops" &&
-        /* Four tall, continuous, flat navy webbing loops positioned directly at each upper corner,
-           descending down both adjacent exterior walls with stitched attachment sections. */
-        [
-          { sx: 1, sz: 1 },
-          { sx: -1, sz: 1 },
-          { sx: 1, sz: -1 },
-          { sx: -1, sz: -1 },
-        ].map(({ sx, sz }, i) => {
-          const xWall = sx * (halfW + wallOffset);
-          const zWall = sz * (halfD + wallOffset);
-          const zLeg = sz * (halfD - cclSpan);
-          const xLeg = sx * (halfW - cclSpan);
+        /* Four tall, continuous, flat navy webbing loops positioned directly at each upper corner.
+           On Circular Bags, legs & arches follow the actual cylindrical rim radius (rTop = halfW * 0.96). */
+        (isCircular
+          ? [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4].map(
+              (baseAng, i) => {
+                const rTop = halfW * 0.96 + wallOffset;
+                const rDrop = halfW * 0.968 + wallOffset;
+                const dAng = 0.22;
+                const a1 = baseAng - dAng;
+                const a2 = baseAng + dAng;
+                const sx = Math.cos(baseAng) >= 0 ? 1 : -1;
+                const sz = Math.sin(baseAng) >= 0 ? 1 : -1;
 
-          return (
-            <group key={`ccl-${i}`}>
-              <FlatCrossCornerStrap
-                sx={sx}
-                sz={sz}
-                strapWidth={Math.min(0.056, Math.min(w, d) * 0.052)}
-                strapThickness={strapThick}
-                color="#0B3B59"
-                points={[
-                  [xWall, topY - cclDrop, zLeg],
-                  [xWall, topY - cclDrop * 0.45, zLeg],
-                  [xWall, topY, sz * (halfD - cclSpan * 0.82)],
-                  [sx * (halfW * 0.94), topY + cclArchH * 0.62, sz * (halfD * 0.82)],
-                  [sx * (halfW * 0.86), topY + cclArchH, sz * (halfD * 0.86)],
-                  [sx * (halfW * 0.82), topY + cclArchH * 0.62, sz * (halfD * 0.94)],
-                  [sx * (halfW - cclSpan * 0.82), topY, zWall],
-                  [xLeg, topY - cclDrop * 0.45, zWall],
-                  [xLeg, topY - cclDrop, zWall],
-                ]}
-              />
+                return (
+                  <group key={`ccl-circ-${i}`}>
+                    <FlatCrossCornerStrap
+                      sx={sx}
+                      sz={sz}
+                      strapWidth={Math.min(0.052, w * 0.046)}
+                      strapThickness={strapThick}
+                      color="#0B3B59"
+                      points={[
+                        [rDrop * Math.cos(a1), topY - cclDrop, rDrop * Math.sin(a1)],
+                        [rTop * Math.cos(a1), topY - cclDrop * 0.45, rTop * Math.sin(a1)],
+                        [rTop * Math.cos(a1 * 0.99), topY, rTop * Math.sin(a1 * 0.99)],
+                        [
+                          rTop * 0.94 * Math.cos(baseAng - dAng * 0.4),
+                          topY + cclArchH * 0.62,
+                          rTop * 0.94 * Math.sin(baseAng - dAng * 0.4),
+                        ],
+                        [
+                          rTop * 0.9 * Math.cos(baseAng),
+                          topY + cclArchH,
+                          rTop * 0.9 * Math.sin(baseAng),
+                        ],
+                        [
+                          rTop * 0.94 * Math.cos(baseAng + dAng * 0.4),
+                          topY + cclArchH * 0.62,
+                          rTop * 0.94 * Math.sin(baseAng + dAng * 0.4),
+                        ],
+                        [rTop * Math.cos(a2 * 0.99), topY, rTop * Math.sin(a2 * 0.99)],
+                        [rTop * Math.cos(a2), topY - cclDrop * 0.45, rTop * Math.sin(a2)],
+                        [rDrop * Math.cos(a2), topY - cclDrop, rDrop * Math.sin(a2)],
+                      ]}
+                    />
 
-              {/* Stitched attachment reinforcement on X-wall leg */}
-              <mesh
-                position={[
-                  sx * (halfW + strapThick + 0.002),
-                  topY - cclDrop * 0.55,
-                  zLeg,
-                ]}
-              >
-                <boxGeometry args={[0.004, cclDrop * 0.72, 0.036]} />
-                <meshStandardMaterial color="#DCE8EF" roughness={0.8} />
-              </mesh>
+                    {/* Stitched reinforcement patches flush on cylindrical surface */}
+                    {[a1, a2].map((ang, k) => (
+                      <mesh
+                        key={`ccl-circ-st-${k}`}
+                        position={[
+                          (rTop + strapThick * 0.6) * Math.cos(ang),
+                          topY - cclDrop * 0.55,
+                          (rTop + strapThick * 0.6) * Math.sin(ang),
+                        ]}
+                        rotation={[0, -ang + Math.PI / 2, 0]}
+                      >
+                        <boxGeometry args={[0.032, cclDrop * 0.7, 0.004]} />
+                        <meshStandardMaterial color="#DCE8EF" roughness={0.8} />
+                      </mesh>
+                    ))}
+                  </group>
+                );
+              }
+            )
+          : [
+              { sx: 1, sz: 1 },
+              { sx: -1, sz: 1 },
+              { sx: 1, sz: -1 },
+              { sx: -1, sz: -1 },
+            ].map(({ sx, sz }, i) => {
+              const xWall = sx * (halfW + wallOffset);
+              const zWall = sz * (halfD + wallOffset);
+              const zLeg = sz * (halfD - cclSpan);
+              const xLeg = sx * (halfW - cclSpan);
 
-              {/* Stitched attachment reinforcement on Z-wall leg */}
-              <mesh
-                position={[
-                  xLeg,
-                  topY - cclDrop * 0.55,
-                  sz * (halfD + strapThick + 0.002),
-                ]}
-              >
-                <boxGeometry args={[0.036, cclDrop * 0.72, 0.004]} />
-                <meshStandardMaterial color="#DCE8EF" roughness={0.8} />
-              </mesh>
-            </group>
-          );
-        })}
+              return (
+                <group key={`ccl-${i}`}>
+                  <FlatCrossCornerStrap
+                    sx={sx}
+                    sz={sz}
+                    strapWidth={Math.min(0.056, Math.min(w, d) * 0.052)}
+                    strapThickness={strapThick}
+                    color="#0B3B59"
+                    points={[
+                      [xWall, topY - cclDrop, zLeg],
+                      [xWall, topY - cclDrop * 0.45, zLeg],
+                      [xWall, topY, sz * (halfD - cclSpan * 0.82)],
+                      [sx * (halfW * 0.94), topY + cclArchH * 0.62, sz * (halfD * 0.82)],
+                      [sx * (halfW * 0.86), topY + cclArchH, sz * (halfD * 0.86)],
+                      [sx * (halfW * 0.82), topY + cclArchH * 0.62, sz * (halfD * 0.94)],
+                      [sx * (halfW - cclSpan * 0.82), topY, zWall],
+                      [xLeg, topY - cclDrop * 0.45, zWall],
+                      [xLeg, topY - cclDrop, zWall],
+                    ]}
+                  />
+
+                  {/* Stitched attachment reinforcement on X-wall leg */}
+                  <mesh
+                    position={[
+                      sx * (halfW + strapThick + 0.002),
+                      topY - cclDrop * 0.55,
+                      zLeg,
+                    ]}
+                  >
+                    <boxGeometry args={[0.004, cclDrop * 0.72, 0.036]} />
+                    <meshStandardMaterial color="#DCE8EF" roughness={0.8} />
+                  </mesh>
+
+                  {/* Stitched attachment reinforcement on Z-wall leg */}
+                  <mesh
+                    position={[
+                      xLeg,
+                      topY - cclDrop * 0.55,
+                      sz * (halfD + strapThick + 0.002),
+                    ]}
+                  >
+                    <boxGeometry args={[0.036, cclDrop * 0.72, 0.004]} />
+                    <meshStandardMaterial color="#DCE8EF" roughness={0.8} />
+                  </mesh>
+                </group>
+              );
+            }))}
 
       {lifting === "Bottom Running Loop" && (
         /* Four continuous corner-to-base-to-corner lifting handles (1 continuous handle per corner) */
@@ -293,46 +354,70 @@ export default function LiftingGeometry({
       )}
 
       {lifting === "One Loop" && (
+        /* Gathered fabric hood seamlessly attached to the full circular bag rim (halfW * 0.96) + central lifting loop */
         <group>
-          <mesh position={[0, topY + 0.08, 0]} castShadow>
-            <cylinderGeometry args={[0.14, halfW * 0.55, 0.16, 24]} />
-            <meshStandardMaterial map={wovenTex} roughness={0.75} />
+          <mesh position={[0, topY + 0.075, 0]} castShadow material={fabricDoubleMaterial}>
+            <cylinderGeometry args={[halfW * 0.24, halfW * 0.96, 0.17, 36]} />
+          </mesh>
+          {/* Stitched gathering collar sleeve */}
+          <mesh position={[0, topY + 0.15, 0]}>
+            <cylinderGeometry args={[halfW * 0.26, halfW * 0.26, 0.045, 24]} />
+            <meshStandardMaterial color={strapColor} roughness={0.68} />
           </mesh>
           <LoopArc
             color={strapColor}
-            radius={0.034}
+            radius={Math.min(0.032, halfW * 0.065)}
             points={[
-              [-0.14, topY + 0.12, 0],
-              [-0.1, topY + 0.34, 0],
-              [0, topY + 0.42, 0],
-              [0.1, topY + 0.34, 0],
-              [0.14, topY + 0.12, 0],
+              [-halfW * 0.18, topY + 0.14, 0],
+              [-halfW * 0.14, topY + 0.32, 0],
+              [0, topY + 0.4, 0],
+              [halfW * 0.14, topY + 0.32, 0],
+              [halfW * 0.18, topY + 0.14, 0],
             ]}
           />
         </group>
       )}
 
       {lifting === "Two Loop" && (
+        /* Restored Two Loop flat handles seated directly atop tapered conical fabric connectors */
         <group>
-          {[-halfD * 0.34, halfD * 0.34].map((zPos, i) => (
-            <group key={`two-loop-${i}`}>
-              <mesh position={[0, topY + 0.06, zPos]} castShadow>
-                <cylinderGeometry args={[0.1, 0.18, 0.12, 16]} />
-                <meshStandardMaterial map={wovenTex} roughness={0.75} />
-              </mesh>
-              <LoopArc
-                color={strapColor}
-                radius={0.028}
-                points={[
-                  [-halfW * 0.38, topY + 0.04, zPos],
-                  [-halfW * 0.2, topY + 0.3, zPos],
-                  [0, topY + 0.38, zPos],
-                  [halfW * 0.2, topY + 0.3, zPos],
-                  [halfW * 0.38, topY + 0.04, zPos],
-                ]}
-              />
-            </group>
-          ))}
+          {/* Tapered fabric transition collar connecting the circular rim (halfW * 0.96) to the two cones */}
+          <mesh position={[0, topY + 0.04, 0]} castShadow material={fabricDoubleMaterial}>
+            <cylinderGeometry args={[halfW * 0.72, halfW * 0.96, 0.09, 36]} />
+          </mesh>
+
+          {[-halfD * 0.34, halfD * 0.34].map((zPos, i) => {
+            const coneH = Math.max(0.1, Math.min(0.16, h * 0.12));
+            const rBase = Math.min(halfW * 0.44, halfD * 0.36);
+            const rNeck = rBase * 0.56;
+            const coneTopY = topY + 0.06 + coneH;
+
+            return (
+              <group key={`two-loop-${i}`}>
+                {/* Tapered conical fabric connector from bag top to lifting handle */}
+                <mesh
+                  position={[0, topY + 0.06 + coneH / 2, zPos]}
+                  castShadow
+                  material={fabricDoubleMaterial}
+                >
+                  <cylinderGeometry args={[rNeck, rBase, coneH, 24]} />
+                </mesh>
+
+                {/* Original horizontal flat lifting handle seated directly on top of the cone */}
+                <LoopArc
+                  color={strapColor}
+                  radius={Math.min(0.028, halfW * 0.055)}
+                  points={[
+                    [-rNeck * 0.95, coneTopY - 0.015, zPos],
+                    [-rNeck * 0.55, coneTopY + 0.18, zPos],
+                    [0, coneTopY + 0.25, zPos],
+                    [rNeck * 0.55, coneTopY + 0.18, zPos],
+                    [rNeck * 0.95, coneTopY - 0.015, zPos],
+                  ]}
+                />
+              </group>
+            );
+          })}
         </group>
       )}
 

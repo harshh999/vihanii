@@ -25,7 +25,7 @@ export const industries: Industry[] = [
     requirements:
       "Cement packaging requires high burst strength, excellent seam integrity, and moisture resistance. BOPP-laminated bags deliver retail-grade aesthetics while maintaining the structural load performance required for stacking and handling.",
     productSlugs: ["pp-woven-sacks-bags", "bopp-bags", "fibc-jumbo-bags"],
-    image: "/images/industries/cement.webp",
+    image: "/images/industries/cement.jpg",
   },
   {
     slug: "chemicals",
@@ -40,7 +40,7 @@ export const industries: Industry[] = [
       "hdpe-ldpe-products",
       "pp-pouches-flexible-packaging",
     ],
-    image: "/images/industries/chemicals.webp",
+    image: "/images/industries/chemicals.jpg",
   },
   {
     slug: "food-grains",

@@ -101,19 +101,31 @@ export default function FibcQuoteModal({
         };
         reader.readAsDataURL(blob);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
   }, []);
+
+  const [openTop, setOpenTop] = useState<number>(32);
 
   useEffect(() => {
     if (open) {
       submittedRef.current = false;
       setDraftRef(createDraftRef());
       setValue("additionalRequirements", config.specs.additionalInstructions || "");
+      setOpenTop(Math.max(24, window.scrollY + 24));
     }
   }, [open, config.specs.additionalInstructions, setValue]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
 
   useEffect(() => {
     return () => {
@@ -131,16 +143,16 @@ export default function FibcQuoteModal({
   const constructionLabel = isContainer
     ? "Container Bag (Wide Rectangular Cuboid)"
     : isPlaten
-    ? "Platen Bags (Rectangular Cuboid)"
-    : config.construction ?? "Standard FIBC";
+      ? "Platen Bags (Rectangular Cuboid)"
+      : config.construction ?? "Standard FIBC";
   const liftingLabel = isPlaten
     ? "Integrated Front & Back Vertical Webbing Loops"
     : config.lifting ?? "Not selected";
   const fillingLabel = isContainer
     ? "Full Right-Side Flap Opening (Closed Top)"
     : isPlaten
-    ? "Closed Top Panel"
-    : config.filling ?? "Open Top";
+      ? "Closed Top Panel"
+      : config.filling ?? "Open Top";
   const dischargeLabel =
     isContainer || isPlaten
       ? "Closed Base"
@@ -331,33 +343,40 @@ export default function FibcQuoteModal({
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl border border-border shadow-2xl overflow-hidden my-8">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-[#FAFBFC]">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#005B7F] font-semibold">
-              Custom FIBC Quotation
-            </p>
-            <h3 className="font-display font-semibold text-lg text-primary-text">
-              Request a Quote for This Bag
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-full border border-border bg-white text-secondary-text hover:text-primary-text transition-colors"
-            aria-label="Close quotation modal"
-          >
-            <X size={16} />
-          </button>
-        </div>
+    <>
+      {/* Non-scroll-locking backdrop */}
+      <div
+        className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm"
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
-        <div data-lenis-prevent className="p-6 max-h-[82vh] overflow-y-auto overscroll-contain">
+      {/* Page-flow positioned popup card (scrolls naturally with the webpage) */}
+      <div
+        style={{ top: `${openTop}px` }}
+        className="absolute inset-x-0 z-50 flex justify-center px-3 sm:px-5 pb-10 pointer-events-none"
+      >
+        <div className="relative w-full max-w-2xl bg-white rounded-2xl border border-border shadow-2xl overflow-hidden pointer-events-auto">
+          <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-border bg-[#FAFBFC]">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#005B7F] font-semibold">
+                Custom FIBC Quotation
+              </p>
+              <h3 className="font-display font-semibold text-lg text-primary-text">
+                Request a Quote for This Bag
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-full border border-border bg-white text-secondary-text hover:text-primary-text transition-colors"
+              aria-label="Close quotation modal"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="p-5 sm:p-6">
           {/* Email Preview Overlay */}
           {activePreview === "email" && (
             <div className="mb-5 rounded-xl border border-[#005B7F]/35 bg-white shadow-md overflow-hidden">
@@ -731,8 +750,9 @@ export default function FibcQuoteModal({
               </button>
             </form>
           )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

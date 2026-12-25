@@ -19,6 +19,7 @@ export default function ProductsIndexContent() {
         eyebrow={t("products_page.eyebrow")}
         title={t("products_page.heading")}
         description={t("products_page.body")}
+        image="/images/products-header-banner.jpg"
       />
 
       {/* Products grid */}

@@ -33,6 +33,7 @@ export default function ManufacturingContent() {
       <InternalPageBanner
         title={t("mfg_page.hero_heading")}
         description={t("mfg_page.hero_body")}
+        image="/images/manufacturing-header-banner-v2.jpg"
       />
 
       {/* Datasheet */}

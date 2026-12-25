@@ -5,7 +5,7 @@ import ContactFormClient from "./ContactForm";
 export const metadata: Metadata = {
   title: "Contact & Request a Quote",
   description:
-    "Contact Vihani Transoceanic Pvt. Ltd. for industrial packaging quotations. Reach Dhrutika at dhrutika@vihanitransoceanic.com or +91 9898424246, or sales@vihanitransoceanic.com.",
+    "Contact Vihani Transoceanic Pvt. Ltd. for industrial packaging quotations and bulk enquiries. Reach us at dhrutika@vihanitransoceanic.com, sales@vihanitransoceanic.com, or 07945958624.",
   alternates: {
     canonical: `${SITE.url}/contact`,
   },

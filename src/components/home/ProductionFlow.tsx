@@ -163,8 +163,8 @@ export default function ProductionFlow({
         {t("flow.heading")}
       </h3>
 
-      {/* Horizontally scrollable on mobile/tablet when crowded; single row on desktop */}
-      <div className="overflow-x-auto pb-2 -mx-1 px-1">
+      {/* Horizontally scrollable on mobile/tablet when crowded; single row on desktop (py-2 prevents active scale clipping) */}
+      <div className="overflow-x-auto py-2 -my-2 -mx-1 px-1">
         <div
           role="tablist"
           aria-label="Production flow stages"
@@ -193,13 +193,42 @@ export default function ProductionFlow({
                   <motion.span
                     animate={{ scale: on ? 1.05 : 1 }}
                     transition={{ duration: 0.25, ease: "easeOut" }}
-                    className={`flex items-center justify-center shrink-0 p-0 leading-none h-11 w-11 rounded-full border-2 transition-colors duration-250 md:h-12 md:w-12 xl:h-14 xl:w-14 ${
+                    className={`relative flex items-center justify-center shrink-0 p-0 leading-none h-11 w-11 rounded-full transition-colors duration-250 md:h-12 md:w-12 xl:h-14 xl:w-14 ${
                       on
-                        ? "border-[#005B7F] bg-[#005B7F] text-white shadow-[0_4px_14px_-2px_rgba(0,91,127,0.35)]"
-                        : "border-[#DCE3E8] bg-white text-[#005B7F] group-hover:border-[#005B7F]/45"
+                        ? "bg-[#005B7F] text-white shadow-[0_4px_14px_-2px_rgba(0,91,127,0.35)]"
+                        : "bg-white text-[#005B7F]"
                     }`}
                   >
-                    <Icon className="h-4 w-4 md:h-5 md:w-5 shrink-0" strokeWidth={1.75} />
+                    {/* Mathematically accurate SVG circular progress ring (-90deg starts cleanly at 12 o'clock) */}
+                    <svg
+                      viewBox="0 0 60 60"
+                      className="pointer-events-none absolute -inset-[2px] h-[calc(100%+4px)] w-[calc(100%+4px)] -rotate-90"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="30"
+                        cy="30"
+                        r="27"
+                        fill="none"
+                        stroke="#DCE3E8"
+                        strokeWidth="2.5"
+                      />
+                      <circle
+                        cx="30"
+                        cy="30"
+                        r="27"
+                        fill="none"
+                        stroke="#005B7F"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 27}
+                        strokeDashoffset={
+                          on || done ? 0 : 2 * Math.PI * 27
+                        }
+                        className="transition-[stroke-dashoffset] duration-300 ease-out"
+                      />
+                    </svg>
+                    <Icon className="relative z-10 h-4 w-4 md:h-5 md:w-5 shrink-0" strokeWidth={1.75} />
                   </motion.span>
                   <span
                     className={`text-[11px] xl:text-xs text-center leading-tight transition-colors duration-200 ${

@@ -21,6 +21,7 @@ export default function IndustriesContent() {
         eyebrow={t("industries_page.eyebrow")}
         title={t("industries_page.heading")}
         description={t("industries_page.body")}
+        image="/images/industries-header-banner-v2.jpg"
       />
 
       {/* Industries */}

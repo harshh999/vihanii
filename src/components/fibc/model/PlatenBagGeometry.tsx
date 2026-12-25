@@ -5,49 +5,40 @@ import * as THREE from "three";
 import type { BagDimensions } from "./textures";
 
 /**
- * Continuous folded webbing strap running vertically from the exact bottom fabric
- * edge (botY) up the front or back face (+Z / -Z), forming a continuous folded
- * lifting loop above topY, and returning cleanly to the same attachment point.
+ * Continuous flat strap-end lifting loop at a bag edge (z = sz * halfD)
+ * starting and ending cleanly right at the strap & bag edge.
  */
-function PlatenFrontBackStrap({
+function PlatenStrapEndLoop({
   xPos,
-  zFace,
   sz,
-  botY,
+  halfD,
   topY,
   strapWidth = 0.082,
   strapThickness = 0.013,
   color,
-  seamColor,
 }: {
   xPos: number;
-  zFace: number;
   sz: 1 | -1;
-  botY: number;
+  halfD: number;
   topY: number;
   strapWidth?: number;
   strapThickness?: number;
   color: string;
-  seamColor: string;
 }) {
-  const { loopGeo, wallH, midY } = useMemo(() => {
-    const startY = topY - 0.06;
-    const peakY = topY + 0.22;
-    const inwardZ = zFace - sz * 0.06;
-
-    // Continuous folded loop: rises from front/back wall attachment, arches smoothly, returns to exact same attachment
+  const loopGeo = useMemo(() => {
+    const zEdge = sz * (halfD + 0.006);
     const pts = [
-      new THREE.Vector3(xPos, startY, zFace),
-      new THREE.Vector3(xPos, topY + 0.01, zFace),
-      new THREE.Vector3(xPos, topY + 0.14, zFace - sz * 0.015),
-      new THREE.Vector3(xPos, peakY, (zFace + inwardZ) * 0.5),
-      new THREE.Vector3(xPos, topY + 0.14, inwardZ),
-      new THREE.Vector3(xPos, topY + 0.01, zFace - sz * 0.01),
-      new THREE.Vector3(xPos, startY, zFace),
+      new THREE.Vector3(xPos, topY - 0.04, zEdge),
+      new THREE.Vector3(xPos, topY + 0.01, zEdge),
+      new THREE.Vector3(xPos, topY + 0.14, zEdge + sz * 0.055),
+      new THREE.Vector3(xPos, topY + 0.21, zEdge),
+      new THREE.Vector3(xPos, topY + 0.14, zEdge - sz * 0.055),
+      new THREE.Vector3(xPos, topY + 0.01, zEdge - sz * 0.014),
+      new THREE.Vector3(xPos, topY - 0.04, zEdge),
     ];
 
     const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.35);
-    const segs = 44;
+    const segs = 36;
     const halfWid = strapWidth / 2;
     const halfThk = strapThickness / 2;
     const sideVec = new THREE.Vector3(1, 0, 0);
@@ -97,41 +88,91 @@ function PlatenFrontBackStrap({
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
+    return geo;
+  }, [xPos, sz, halfD, topY, strapWidth, strapThickness]);
 
-    return {
-      loopGeo: geo,
-      wallH: topY - botY,
-      midY: (topY + botY) / 2,
-    };
-  }, [xPos, zFace, sz, botY, topY, strapWidth, strapThickness]);
+  return (
+    <mesh geometry={loopGeo} castShadow>
+      <meshStandardMaterial color={color} roughness={0.68} metalness={0.04} />
+    </mesh>
+  );
+}
+
+/**
+ * Length-oriented Platen Bag lifting strap:
+ * Runs along the full LENGTH (Z-axis) across the top surface and down both end walls
+ * to botY, with 2 strap-end loops (1 at start +Z edge, 1 at end -Z edge).
+ */
+function PlatenLengthwiseStrap({
+  xPos,
+  halfD,
+  botY,
+  topY,
+  strapWidth = 0.082,
+  strapThickness = 0.013,
+  color,
+  seamColor,
+}: {
+  xPos: number;
+  halfD: number;
+  botY: number;
+  topY: number;
+  strapWidth?: number;
+  strapThickness?: number;
+  color: string;
+  seamColor: string;
+}) {
+  const wallH = topY - botY;
+  const midY = (topY + botY) / 2;
 
   return (
     <group>
-      {/* Vertical webbing strip continuing all the way down to exact bottom fabric edge (botY) */}
-      <mesh position={[xPos, midY, zFace]} castShadow receiveShadow>
+      {/* Vertical webbing strips on front (+Z) & back (-Z) continuing to exact bottom fabric edge (botY) */}
+      <mesh position={[xPos, midY, halfD + 0.006]} castShadow>
+        <boxGeometry args={[strapWidth, wallH, strapThickness]} />
+        <meshStandardMaterial color={color} roughness={0.68} metalness={0.04} />
+      </mesh>
+      <mesh position={[xPos, midY, -halfD - 0.006]} castShadow>
         <boxGeometry args={[strapWidth, wallH, strapThickness]} />
         <meshStandardMaterial color={color} roughness={0.68} metalness={0.04} />
       </mesh>
 
-      {/* Vertical stitching line terminating cleanly at botY */}
-      <mesh position={[xPos, midY, zFace + sz * (strapThickness / 2 + 0.002)]}>
+      {/* Vertical stitching lines terminating cleanly at botY */}
+      <mesh position={[xPos, midY, halfD + 0.006 + strapThickness / 2 + 0.002]}>
+        <boxGeometry args={[0.008, wallH, 0.004]} />
+        <meshStandardMaterial color={seamColor} roughness={0.6} />
+      </mesh>
+      <mesh position={[xPos, midY, -halfD - 0.006 - strapThickness / 2 - 0.002]}>
         <boxGeometry args={[0.008, wallH, 0.004]} />
         <meshStandardMaterial color={seamColor} roughness={0.6} />
       </mesh>
 
-      {/* Continuous folded lifting loop meeting the vertical webbing at top attachment */}
-      <mesh geometry={loopGeo} castShadow>
-        <meshStandardMaterial color={color} roughness={0.68} metalness={0.04} />
-      </mesh>
+      {/* Two strap-end loops: one at the starting (+Z) edge and one at the ending (-Z) edge */}
+      <PlatenStrapEndLoop
+        xPos={xPos}
+        sz={1}
+        halfD={halfD}
+        topY={topY}
+        strapWidth={strapWidth}
+        strapThickness={strapThickness}
+        color={color}
+      />
+      <PlatenStrapEndLoop
+        xPos={xPos}
+        sz={-1}
+        halfD={halfD}
+        topY={topY}
+        strapWidth={strapWidth}
+        strapThickness={strapThickness}
+        color={color}
+      />
     </group>
   );
 }
 
 /**
- * Rectangular cuboid Platen Bag construction:
- * - Straight vertical walls and rectangular faces (no tapering, no cylindrical top)
- * - Two vertical webbing strips on front (+Z) and two on back (-Z), extending to botY
- * - Continuous folded lifting loops with no gaps
+ * Rectangular cuboid Platen Bag construction with two continuous lifting straps
+ * oriented along the LENGTH of the bag and 4 strap-end loops (2 per strap).
  */
 export default function PlatenBagGeometry({
   dims,
@@ -140,7 +181,7 @@ export default function PlatenBagGeometry({
   hasClosedTopDeck?: boolean;
   hasClosedBottomDeck?: boolean;
 }) {
-  const { w, d, h, halfW, halfD, topY, botY, wallT, wovenTex, seamColor, strapColor, roughness } =
+  const { w, d, h, halfW, halfD, topY, botY, wallT, fabricMaterial, seamColor, strapColor } =
     dims;
 
   const corners: Array<{ sx: 1 | -1; sz: 1 | -1 }> = [
@@ -150,36 +191,32 @@ export default function PlatenBagGeometry({
     { sx: -1, sz: -1 },
   ];
 
-  const frontBackX = [-halfW * 0.56, halfW * 0.56];
+  const strapXPositions = [-halfW * 0.54, halfW * 0.54];
 
   return (
     <group>
       {/* Straight rectangular cuboid walls */}
-      <mesh position={[0, 0, halfD - wallT / 2]} castShadow receiveShadow>
+      <mesh position={[0, 0, halfD - wallT / 2]} castShadow material={fabricMaterial}>
         <boxGeometry args={[w, h, wallT]} />
-        <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
       </mesh>
-      <mesh position={[0, 0, -halfD + wallT / 2]} castShadow receiveShadow>
+      <mesh position={[0, 0, -halfD + wallT / 2]} castShadow material={fabricMaterial}>
         <boxGeometry args={[w, h, wallT]} />
-        <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
       </mesh>
-      <mesh position={[halfW - wallT / 2, 0, 0]} castShadow receiveShadow>
+      <mesh position={[halfW - wallT / 2, 0, 0]} castShadow material={fabricMaterial}>
         <boxGeometry args={[wallT, h, d - wallT * 2]} />
-        <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
       </mesh>
-      <mesh position={[-halfW + wallT / 2, 0, 0]} castShadow receiveShadow>
+      <mesh position={[-halfW + wallT / 2, 0, 0]} castShadow material={fabricMaterial}>
         <boxGeometry args={[wallT, h, d - wallT * 2]} />
-        <meshStandardMaterial map={wovenTex} roughness={roughness} metalness={0.03} />
       </mesh>
 
-      {/* Closed top & bottom rectangular panels */}
-      <mesh position={[0, topY - wallT / 2, 0]} castShadow receiveShadow>
+      {/* Closed bottom rectangular panel (top remains completely open) */}
+      <mesh position={[0, botY + wallT / 2, 0]} material={fabricMaterial}>
         <boxGeometry args={[w - wallT, wallT, d - wallT]} />
-        <meshStandardMaterial map={wovenTex} roughness={roughness} />
       </mesh>
-      <mesh position={[0, botY + wallT / 2, 0]} receiveShadow>
-        <boxGeometry args={[w - wallT, wallT, d - wallT]} />
-        <meshStandardMaterial map={wovenTex} roughness={roughness} />
+      {/* Dark interior recess on bottom floor visible through the open top */}
+      <mesh position={[0, botY + wallT + 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[w - wallT * 2.2, d - wallT * 2.2]} />
+        <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
 
       {/* Reinforced corner seams extending cleanly to botY */}
@@ -193,28 +230,17 @@ export default function PlatenBagGeometry({
         </mesh>
       ))}
 
-      {/* Two vertical webbing strips on front (+Z) and two on back (-Z), NO straps on left/right faces */}
-      {frontBackX.map((xPos, idx) => (
-        <React.Fragment key={`platen-fb-${idx}`}>
-          <PlatenFrontBackStrap
-            xPos={xPos}
-            zFace={halfD + 0.006}
-            sz={1}
-            botY={botY}
-            topY={topY}
-            color={strapColor}
-            seamColor="#DCE8EF"
-          />
-          <PlatenFrontBackStrap
-            xPos={xPos}
-            zFace={-halfD - 0.006}
-            sz={-1}
-            botY={botY}
-            topY={topY}
-            color={strapColor}
-            seamColor="#DCE8EF"
-          />
-        </React.Fragment>
+      {/* Two length-oriented lifting straps with 4 strap-end loops total */}
+      {strapXPositions.map((xPos, idx) => (
+        <PlatenLengthwiseStrap
+          key={`platen-len-strap-${idx}`}
+          xPos={xPos}
+          halfD={halfD}
+          botY={botY}
+          topY={topY}
+          color={strapColor}
+          seamColor="#DCE8EF"
+        />
       ))}
     </group>
   );

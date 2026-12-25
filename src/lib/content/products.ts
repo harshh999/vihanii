@@ -85,7 +85,7 @@ export const products: Product[] = [
   },
   {
     slug: "pp-pouches-flexible-packaging",
-    name: "PP Pouches & Flexible Packaging",
+    name: "Flexible Pouches & Flexible Packaging",
     category: "Flexible Packaging",
     tagline: "Presentation meets protection.",
     description:

@@ -11,15 +11,13 @@ function ContainerFabricPanel({
   width,
   height,
   thickness,
-  wovenTex,
-  roughness,
+  material,
   bulge = 0.014,
 }: {
   width: number;
   height: number;
   thickness: number;
-  wovenTex: THREE.CanvasTexture;
-  roughness: number;
+  material: THREE.MeshStandardMaterial;
   bulge?: number;
 }) {
   const geometry = useMemo(() => {
@@ -45,16 +43,7 @@ function ContainerFabricPanel({
     return geo;
   }, [width, height, thickness, bulge]);
 
-  return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial
-        map={wovenTex}
-        roughness={roughness}
-        metalness={0.03}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
-  );
+  return <mesh geometry={geometry} castShadow material={material} />;
 }
 
 /**
@@ -68,7 +57,7 @@ export default function ContainerBagGeometry({
 }: {
   dims: BagDimensions;
 }) {
-  const { w, d, h, halfW, halfD, topY, botY, wallT, wovenTex, seamColor, roughness } =
+  const { w, d, h, halfW, halfD, topY, botY, wallT, fabricDoubleMaterial, seamColor } =
     dims;
 
   const leftCorners: Array<[number, number]> = [
@@ -104,8 +93,7 @@ export default function ContainerBagGeometry({
           width={w}
           height={h}
           thickness={wallT}
-          wovenTex={wovenTex}
-          roughness={roughness}
+          material={fabricDoubleMaterial}
           bulge={0.016}
         />
       </group>
@@ -116,8 +104,7 @@ export default function ContainerBagGeometry({
           width={w}
           height={h}
           thickness={wallT}
-          wovenTex={wovenTex}
-          roughness={roughness}
+          material={fabricDoubleMaterial}
           bulge={0.016}
         />
       </group>
@@ -128,8 +115,7 @@ export default function ContainerBagGeometry({
           width={d - wallT * 2}
           height={h}
           thickness={wallT}
-          wovenTex={wovenTex}
-          roughness={roughness}
+          material={fabricDoubleMaterial}
           bulge={0.014}
         />
       </group>
@@ -140,8 +126,7 @@ export default function ContainerBagGeometry({
           width={w - wallT}
           height={d - wallT}
           thickness={wallT}
-          wovenTex={wovenTex}
-          roughness={roughness}
+          material={fabricDoubleMaterial}
           bulge={0.012}
         />
       </group>
@@ -152,16 +137,15 @@ export default function ContainerBagGeometry({
           width={w - wallT}
           height={d - wallT}
           thickness={wallT}
-          wovenTex={wovenTex}
-          roughness={roughness}
+          material={fabricDoubleMaterial}
           bulge={0.006}
         />
       </group>
 
-      {/* Dark interior cavity visible through the open right-side (+X) face */}
-      <mesh>
-        <boxGeometry args={[w - wallT * 2.4, h - wallT * 2.4, d - wallT * 2.4]} />
-        <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.BackSide} />
+      {/* Subtle dark interior floor recess visible only through the open right-side (+X) face */}
+      <mesh position={[0, botY + wallT + 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[w - wallT * 2.4, d - wallT * 2.4]} />
+        <meshStandardMaterial color="#0D1114" roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
 
       {/* Full right-side (+X) fabric flap attached along rear-right vertical edge (-Z), opening sideways */}
@@ -173,13 +157,7 @@ export default function ContainerBagGeometry({
         </mesh>
         {/* Sideways-opened (~28 deg) full-size fabric flap */}
         <group rotation={[0, 0.48, 0]}>
-          <mesh geometry={flapGeo} castShadow receiveShadow>
-            <meshStandardMaterial
-              map={wovenTex}
-              roughness={roughness}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
+          <mesh geometry={flapGeo} castShadow material={fabricDoubleMaterial} />
           {/* Stitched perimeter seam along free front edge of flap */}
           <mesh position={[0, 0, d - 0.016]}>
             <boxGeometry args={[0.018, h - 0.012, 0.014]} />

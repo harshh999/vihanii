@@ -82,6 +82,12 @@ export default function RootLayout({
   return (
     <html lang="en" dir="ltr">
       <body className="min-h-screen flex flex-col bg-background text-primary-text font-sans">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#005B7F] focus:text-white focus:text-sm focus:font-medium focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

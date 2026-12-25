@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ArrowLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n/LanguageContext";
 import {
   getLocalizedProduct,
@@ -21,7 +21,6 @@ import {
 export default function ProductDetailContent({ slug }: { slug: string }) {
   const { t, language } = useI18n();
   const router = useRouter();
-  const [showConfigurator, setShowConfigurator] = useState(false);
   const [origin, setOrigin] = useState<ProductOrigin | null>(null);
   const isFibc = slug === "fibc-jumbo-bags";
   const product = getLocalizedProduct(slug, language);
@@ -34,24 +33,10 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
 
   const related = getLocalizedRelatedProducts(slug, language);
 
-  const handleOpenConfigurator = () => {
-    setShowConfigurator(true);
-    setTimeout(() => {
-      document.getElementById("fibc-configurator")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 60);
-  };
-
   const handleBack = () => {
     const targetPath = origin ? origin.href.split("#")[0] || "/" : "/products";
     if (origin) {
       markScrollRestore(targetPath, origin.scrollY);
-      if (window.history.length > 1) {
-        router.back();
-        return;
-      }
       router.push(origin.href);
       return;
     }
@@ -115,17 +100,7 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
               <p className="body-lg text-secondary-text mb-10">{product.description}</p>
 
               <div className="flex flex-col sm:flex-row flex-wrap gap-4">
-                {isFibc && (
-                  <button
-                    type="button"
-                    onClick={handleOpenConfigurator}
-                    className="btn-primary"
-                  >
-                    <SlidersHorizontal size={15} />
-                    <span>Design Your Own Bag</span>
-                  </button>
-                )}
-                <Link href="/contact" className={isFibc ? "btn-secondary" : "btn-primary"}>
+                <Link href="/contact" className="btn-primary">
                   {t("products.enquire")}
                   <ArrowRight size={15} />
                 </Link>
@@ -152,7 +127,7 @@ export default function ProductDetailContent({ slug }: { slug: string }) {
       </section>
 
       {/* Interactive 6-Stage FIBC Configurator */}
-      {isFibc && showConfigurator && <FibcConfigurator />}
+      {isFibc && <FibcConfigurator />}
 
       {/* Specs + Applications */}
       <section className="section-padding bg-background">

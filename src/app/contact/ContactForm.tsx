@@ -14,7 +14,7 @@ import InternalPageBanner from "@/components/layout/InternalPageBanner";
 const PRODUCT_CATEGORIES = [
   "FIBC / Jumbo Bags",
   "PP Woven Sacks and Bags",
-  "PP Pouches & Flexible Packaging",
+  "Flexible Pouches & Flexible Packaging",
   "PP Fabric Rolls",
   "BOPP Bags",
   "Tarpaulins",
@@ -124,6 +124,7 @@ export default function ContactPageClient() {
         eyebrow={t("contact.eyebrow")}
         title={t("contact.heading")}
         description={t("contact.body")}
+        image="/images/contact-header-banner-v2.jpg"
       />
 
       {/* Contact + Form */}
@@ -143,9 +144,6 @@ export default function ContactPageClient() {
                     <div>
                       <p className="text-xs font-mono text-secondary-text mb-1 uppercase tracking-wider font-semibold">
                         {t("contact.direct.contact_sales_label")}
-                      </p>
-                      <p className="font-medium text-primary-text text-sm sm:text-base mb-1">
-                        {SITE.contactName}
                       </p>
                       <a
                         href={`mailto:${ENQUIRY_RECIPIENT_EMAIL}`}
