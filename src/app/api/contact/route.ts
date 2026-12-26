@@ -39,6 +39,7 @@ function escapeHtml(value: string): string {
 
 const fibcConfigSchema = z
   .object({
+    bagSelection: z.string().nullable().optional(),
     construction: z.string().nullable(),
     containerSpouts: z.number().optional(),
     lifting: z.string().nullable(),
@@ -75,7 +76,14 @@ const schema = z.object({
   deliveryDestination: z.string().min(1),
   message: z.string().optional(),
   fibcConfig: fibcConfigSchema,
-  previewImage: z.string().optional(),
+  previewImage: z
+    .string()
+    .max(5_000_000, "Preview image exceeds maximum allowed size")
+    .regex(
+      /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/,
+      "Invalid preview image format"
+    )
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -283,11 +291,111 @@ Message: ${data.message || "—"}
       `.trim(),
     });
 
+    // Send automatic customer confirmation email (never fail internal submission if confirmation fails)
+    let confirmationSent = false;
+    try {
+      const confirmationHtml = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Enquiry Confirmation — Vihani Transoceanic</title></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #172B35; max-width: 600px; margin: 0 auto; padding: 24px; background-color: #FFFFFF;">
+  <div style="border-bottom: 2px solid #005B7F; padding-bottom: 16px; margin-bottom: 24px;">
+    <h2 style="color: #005B7F; margin: 0 0 6px 0; font-size: 20px;">
+      Vihani Transoceanic Pvt. Ltd.
+    </h2>
+    <p style="color: #647782; margin: 0; font-size: 13px;">
+      Industrial Packaging &amp; FIBC Bulk Solutions
+    </p>
+  </div>
+
+  <p style="font-size: 14px; line-height: 1.65; color: #172B35; margin: 0 0 16px 0;">
+    Dear ${safe.name},
+  </p>
+  <p style="font-size: 14px; line-height: 1.65; color: #172B35; margin: 0 0 16px 0;">
+    Thank you for contacting <strong>Vihani Transoceanic Pvt. Ltd.</strong> We confirm that your ${
+      fc
+        ? "custom FIBC bag specifications and 3D design enquiry"
+        : "packaging enquiry"
+    } have been received by our team.
+  </p>
+
+  <div style="background-color: #F8FAFC; border: 1px solid #E5ECEF; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+    <p style="margin: 0 0 10px 0; font-size: 13px; color: #005B7F; font-weight: 600;">
+      Enquiry Summary (Ref: ${inquiryRef})
+    </p>
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+      <tr><td style="padding: 5px 0; color: #647782; width: 160px;">Reference Number</td><td style="padding: 5px 0; font-weight: 600; color: #172B35;">${inquiryRef}</td></tr>
+      <tr><td style="padding: 5px 0; color: #647782;">Date</td><td style="padding: 5px 0; color: #172B35;">${submittedAt}</td></tr>
+      <tr><td style="padding: 5px 0; color: #647782;">Company</td><td style="padding: 5px 0; color: #172B35;">${safe.company}</td></tr>
+      <tr><td style="padding: 5px 0; color: #647782;">Product Category</td><td style="padding: 5px 0; color: #172B35;">${safe.productCategory}</td></tr>
+      <tr><td style="padding: 5px 0; color: #647782;">Quantity</td><td style="padding: 5px 0; color: #172B35;">${safe.quantity}</td></tr>
+      <tr><td style="padding: 5px 0; color: #647782;">Delivery Destination</td><td style="padding: 5px 0; color: #172B35;">${safe.deliveryDestination}</td></tr>
+      ${
+        fc
+          ? `<tr><td style="padding: 5px 0; color: #647782;">Bag Dimensions</td><td style="padding: 5px 0; color: #172B35;">${escapeHtml(fc.specs.lengthCm)} &times; ${escapeHtml(fc.specs.widthCm)} &times; ${escapeHtml(fc.specs.heightCm)} cm</td></tr>`
+          : ""
+      }
+    </table>
+  </div>
+
+  <p style="font-size: 14px; line-height: 1.65; color: #172B35; margin: 0 0 18px 0;">
+    Our export and technical team will review your requirements and get back to you shortly. If you need to share additional details, simply reply to this email.
+  </p>
+
+  <p style="font-size: 14px; line-height: 1.65; color: #172B35; margin: 0;">
+    Regards,<br />
+    <strong>Dhrutika</strong><br />
+    Vihani Transoceanic Pvt. Ltd.<br />
+    <a href="mailto:dhrutika@vihanitransoceanic.com" style="color: #005B7F; text-decoration: none;">dhrutika@vihanitransoceanic.com</a>
+  </p>
+</body>
+</html>`;
+
+      await sendWebsiteEmail({
+        kind: "confirmation",
+        toOverride: data.email,
+        replyTo: "dhrutika@vihanitransoceanic.com",
+        subject: `We Received Your Enquiry (${inquiryRef}) - Vihani Transoceanic`,
+        html: confirmationHtml,
+        inquiryRef,
+        text: `
+Dear ${data.name},
+
+Thank you for contacting Vihani Transoceanic Pvt. Ltd. We confirm that your ${
+          fc
+            ? "custom FIBC bag specifications and 3D design enquiry"
+            : "packaging enquiry"
+        } have been received.
+
+Reference Number: ${inquiryRef}
+Date: ${submittedAt}
+Company: ${data.company}
+Product Category: ${data.productCategory}
+Quantity: ${data.quantity}
+Delivery Destination: ${data.deliveryDestination}
+
+Our team will review your requirements and get back to you shortly.
+
+Regards,
+Dhrutika
+Vihani Transoceanic Pvt. Ltd.
+dhrutika@vihanitransoceanic.com
+        `.trim(),
+      });
+      confirmationSent = true;
+    } catch (confirmErr) {
+      console.error("[contact/route] Customer confirmation email failed", {
+        inquiryRef,
+        error: confirmErr instanceof Error ? confirmErr.message : String(confirmErr),
+      });
+    }
+
     return NextResponse.json({
       success: true,
       inquiryRef,
       submittedAt,
       messageId: result.messageId,
+      confirmationSent,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {

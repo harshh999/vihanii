@@ -1,5 +1,4 @@
 import nodemailer from "nodemailer";
-import { ENQUIRY_RECIPIENT_EMAIL } from "@/lib/site";
 
 export class EmailConfigError extends Error {
   constructor(message: string) {
@@ -24,7 +23,8 @@ export interface EmailAttachment {
 }
 
 export interface SendWebsiteEmailParams {
-  kind: "quote" | "contact";
+  kind: "quote" | "contact" | "confirmation";
+  toOverride?: string;
   replyTo: string;
   subject: string;
   html: string;
@@ -33,33 +33,29 @@ export interface SendWebsiteEmailParams {
   inquiryRef: string;
 }
 
-export function getQuoteRecipient(): string {
-  return (
-    process.env.QUOTE_EMAIL_TO?.trim() ||
-    process.env.QUOTE_RECIPIENT?.trim() ||
-    ENQUIRY_RECIPIENT_EMAIL
-  );
+const DEFAULT_SENDER = "Dhrutika <dhrutika@vihanitransoceanic.com>";
+const DEFAULT_INTERNAL_RECIPIENT = "dhaval@vihanitransoceanic.com";
+
+function stripHeaderNewlines(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
 }
 
-export function getContactRecipient(): string {
-  return (
-    process.env.CONTACT_RECIPIENT?.trim() ||
-    process.env.QUOTE_EMAIL_TO?.trim() ||
-    ENQUIRY_RECIPIENT_EMAIL
-  );
+export function getInternalRecipient(): string {
+  return process.env.QUOTE_EMAIL_TO?.trim() || DEFAULT_INTERNAL_RECIPIENT;
+}
+
+export function getSenderAddress(): string {
+  return process.env.EMAIL_FROM?.trim() || DEFAULT_SENDER;
 }
 
 async function sendViaResend(
   params: SendWebsiteEmailParams,
   recipient: string,
+  fromAddress: string,
   apiKey: string
 ) {
-  const fromAddress =
-    process.env.EMAIL_FROM?.trim() ||
-    "Vihani Transoceanic <quotes@vihanitransoceanic.com>";
-
   const resendAttachments = (params.attachments ?? [])
-    .filter((att) => !att.cid) // Attach actual files (PDF / JPG)
+    .filter((att) => !att.cid)
     .map((att) => ({
       filename: att.filename,
       content: Buffer.isBuffer(att.content)
@@ -76,8 +72,8 @@ async function sendViaResend(
     body: JSON.stringify({
       from: fromAddress,
       to: [recipient],
-      reply_to: params.replyTo,
-      subject: params.subject,
+      reply_to: stripHeaderNewlines(params.replyTo),
+      subject: stripHeaderNewlines(params.subject),
       html: params.html,
       text: params.text,
       attachments: resendAttachments.length > 0 ? resendAttachments : undefined,
@@ -93,7 +89,6 @@ async function sendViaResend(
   console.info("[mailer] Resend response", {
     inquiryRef: params.inquiryRef,
     kind: params.kind,
-    recipient,
     status: response.status,
     id: payload.id,
   });
@@ -113,15 +108,17 @@ async function sendViaResend(
 
 /**
  * Centralized server-side email delivery.
- * Supports Resend (RESEND_API_KEY) or Nodemailer SMTP (SMTP_HOST/USER/PASS).
+ * Supports Resend (RESEND_API_KEY, EMAIL_FROM, QUOTE_EMAIL_TO) or Nodemailer SMTP.
  */
 export async function sendWebsiteEmail(params: SendWebsiteEmailParams) {
-  const recipient =
-    params.kind === "quote" ? getQuoteRecipient() : getContactRecipient();
+  const recipient = stripHeaderNewlines(
+    params.toOverride || getInternalRecipient()
+  );
+  const fromAddress = stripHeaderNewlines(getSenderAddress());
 
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
   if (resendApiKey) {
-    return sendViaResend(params, recipient, resendApiKey);
+    return sendViaResend(params, recipient, fromAddress, resendApiKey);
   }
 
   const smtpHost = process.env.SMTP_HOST?.trim();
@@ -132,13 +129,12 @@ export async function sendWebsiteEmail(params: SendWebsiteEmailParams) {
   const smtpFrom =
     process.env.EMAIL_FROM?.trim() ||
     process.env.SMTP_FROM?.trim() ||
-    (smtpUser ? `"Vihani Transoceanic Website" <${smtpUser}>` : "");
+    (smtpUser ? `Dhrutika <${smtpUser}>` : "");
 
   if (!smtpHost || !smtpUser || !smtpPass || !smtpFrom) {
     console.error("[mailer] Missing email provider configuration", {
       inquiryRef: params.inquiryRef,
       kind: params.kind,
-      recipient,
       hasResendKey: false,
       hasSmtpHost: Boolean(smtpHost),
       hasSmtpUser: Boolean(smtpUser),
@@ -160,10 +156,10 @@ export async function sendWebsiteEmail(params: SendWebsiteEmailParams) {
   });
 
   const info = await transporter.sendMail({
-    from: smtpFrom,
+    from: stripHeaderNewlines(smtpFrom),
     to: recipient,
-    replyTo: params.replyTo,
-    subject: params.subject,
+    replyTo: stripHeaderNewlines(params.replyTo),
+    subject: stripHeaderNewlines(params.subject),
     html: params.html,
     text: params.text,
     attachments: params.attachments,
@@ -172,11 +168,9 @@ export async function sendWebsiteEmail(params: SendWebsiteEmailParams) {
   console.info("[mailer] SMTP response", {
     inquiryRef: params.inquiryRef,
     kind: params.kind,
-    recipient,
     messageId: info.messageId,
-    accepted: info.accepted,
-    rejected: info.rejected,
-    response: info.response,
+    acceptedCount: info.accepted?.length ?? 0,
+    rejectedCount: info.rejected?.length ?? 0,
   });
 
   if (!info.accepted?.length || info.rejected?.length) {
