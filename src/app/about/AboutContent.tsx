@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ENQUIRY_RECIPIENT_EMAIL, SITE } from "@/lib/site";
 import GsapScope from "@/components/motion/GsapScope";
 import { useI18n } from "@/lib/i18n/LanguageContext";
@@ -45,12 +45,13 @@ const GLANCE_APPLICATIONS = [
 
 export default function AboutContent() {
   const { t } = useI18n();
+  const reduce = useReducedMotion();
   const [appIndex, setAppIndex] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setAppIndex((prev) => (prev + 1) % GLANCE_APPLICATIONS.length);
-    }, 500);
+    }, 1650);
     return () => clearInterval(timer);
   }, []);
 
@@ -223,23 +224,43 @@ export default function AboutContent() {
                   <p className="font-mono text-xs uppercase tracking-[0.14em] text-slate-500 mb-2">
                     Applications
                   </p>
-                  <div className="min-h-[76px] flex items-center">
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={GLANCE_APPLICATIONS[appIndex].name}
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.14, ease: "easeOut" }}
+                  <div className="grid">
+                    {/* Invisible sizer stack locks height to the tallest item across all breakpoints (0 CLS) */}
+                    {GLANCE_APPLICATIONS.map((app) => (
+                      <div
+                        key={`sizer-${app.name}`}
+                        aria-hidden="true"
+                        className="col-start-1 row-start-1 invisible pointer-events-none select-none"
                       >
-                        <p className="font-semibold text-[#0a4a6e] text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.15] tracking-[-0.02em]">
-                          {GLANCE_APPLICATIONS[appIndex].name}
+                        <p className="font-semibold text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.15] tracking-[-0.02em]">
+                          {app.name}
                         </p>
-                        <p className="text-[0.95rem] text-slate-600 mt-1.5">
-                          {GLANCE_APPLICATIONS[appIndex].description}
+                        <p className="text-[0.95rem] mt-1.5">
+                          {app.description}
                         </p>
-                      </motion.div>
-                    </AnimatePresence>
+                      </div>
+                    ))}
+
+                    {/* Visible animated industry item */}
+                    <div className="col-start-1 row-start-1 flex items-start">
+                      <AnimatePresence mode="wait">
+                        <motion.div
+                          key={GLANCE_APPLICATIONS[appIndex].name}
+                          initial={reduce ? false : { opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={reduce ? undefined : { opacity: 0, y: -4 }}
+                          transition={{ duration: reduce ? 0 : 0.22, ease: "easeOut" }}
+                          className="w-full"
+                        >
+                          <p className="font-semibold text-[#0a4a6e] text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.15] tracking-[-0.02em]">
+                            {GLANCE_APPLICATIONS[appIndex].name}
+                          </p>
+                          <p className="text-[0.95rem] text-slate-600 mt-1.5">
+                            {GLANCE_APPLICATIONS[appIndex].description}
+                          </p>
+                        </motion.div>
+                      </AnimatePresence>
+                    </div>
                   </div>
                 </div>
               </div>

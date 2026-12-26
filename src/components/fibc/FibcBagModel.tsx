@@ -155,7 +155,6 @@ export default function FibcBagModel({
     discharge === "Discharge Spout with Conical Bottom";
 
   const linerVisible = specs.innerLiner === "Required";
-  const logoZOffset = isCircular ? dims.halfW * 0.985 : dims.halfD + 0.008;
 
   return (
     <group position={[0, 0.05, 0]}>
@@ -223,8 +222,8 @@ export default function FibcBagModel({
 
       <PrintingDecal
         printing={specs.printing}
-        width={w}
-        zOffset={logoZOffset}
+        dims={dims}
+        isPlaten={isPlaten}
       />
 
       {showDimensions && <DimensionIndicator dims={dims} specs={specs} />}
