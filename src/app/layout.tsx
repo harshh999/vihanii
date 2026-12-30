@@ -81,6 +81,20 @@ export default function RootLayout({
 
   return (
     <html lang="en" dir="ltr">
+      <head>
+        <script
+          id="gtm-script"
+          async
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-KVW2FJJ5"
+        />
+        <script
+          id="gtm-datalayer"
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date());",
+          }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-background text-primary-text font-sans">
         <a
           href="#main-content"
